@@ -6,77 +6,101 @@
 <title>Gig log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#eceff3; --paper:#fbfcfd; --ink:#161e30; --muted:#667085; --line:#d5dbe4;
-  --accent:#2b44f5; --accent-ink:#fff; --danger:#b42318;
+  --bg:#121113; --paper:#1d1b1f; --paper-hover:#262329; --ink:#ffffff; --muted:#9e9aa3;
+  --line:rgba(255,255,255,0.1); --accent:#e5594b; --accent-ink:#ffffff; --danger:#ff6b6b;
+  --display:"Anton","Impact","Helvetica Neue",Arial,sans-serif;
   --head:"Bricolage Grotesque","Helvetica Neue",Arial,sans-serif;
   --body:"Instrument Sans","Helvetica Neue",Arial,sans-serif;
 }
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141d;--paper:#1a2030;--ink:#e8ecf4;--muted:#98a1b3;--line:#2c3446;--accent:#7b8dff;--accent-ink:#0d1020;--danger:#ff8a80}}
-:root[data-theme="dark"]{--bg:#10141d;--paper:#1a2030;--ink:#e8ecf4;--muted:#98a1b3;--line:#2c3446;--accent:#7b8dff;--accent-ink:#0d1020;--danger:#ff8a80}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
 *{box-sizing:border-box}
-html{background:var(--bg)}
 body{margin:0;font:16px/1.5 var(--body);color:var(--ink);background:var(--bg)}
 button,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .wrap{max-width:980px;margin:0 auto;padding:40px 20px 80px}
 
-header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 32px;justify-content:space-between;padding-bottom:24px;border-bottom:2px solid var(--ink)}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 32px;justify-content:space-between;padding-bottom:24px;border-bottom:2px solid var(--line)}
 .count{display:flex;align-items:baseline;gap:14px;margin:0}
-.count b{font:800 clamp(72px,16vw,132px)/.85 var(--head);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.count span{font:500 22px var(--head);color:var(--muted)}
+.count b{font:400 clamp(72px,14vw,120px)/.85 var(--display);letter-spacing:0.01em;font-variant-numeric:tabular-nums}
+.count span{font:500 22px var(--body);color:var(--muted)}
 .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.search{padding:10px 14px;border:1px solid var(--line);background:var(--paper);border-radius:8px;min-width:200px}
-.btn{border:1px solid var(--ink);background:transparent;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:600}
-.btn:hover{background:var(--paper)}
+.search{padding:10px 14px;border:1px solid var(--line);background:var(--paper);border-radius:8px;min-width:220px;color:var(--ink)}
+.search::placeholder{color:var(--muted)}
+.btn{border:1px solid rgba(255,255,255,0.25);background:transparent;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:600;transition:background .15s}
+.btn:hover{background:var(--paper-hover)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.primary:hover{filter:brightness(.9)}
+.btn.primary:hover{filter:brightness(.92)}
 .btn.small{padding:6px 12px;font-size:14px}
 .btn.danger{color:var(--danger);border-color:var(--danger)}
 
-h2.year{font:800 20px var(--head);margin:36px 0 8px;color:var(--muted)}
-.list{border-top:1px solid var(--line)}
-.gig{border-bottom:1px solid var(--line)}
-.row{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,.7fr) 130px 64px 20px;gap:16px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:12px 4px;cursor:pointer}
-.row:hover{background:var(--paper)}
-.thumb{width:56px;height:72px;border-radius:4px;background:var(--line);border:1px dashed var(--muted);overflow:hidden}
-.thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.title{font:800 19px/1.2 var(--head);letter-spacing:-.01em}
-.sub{color:var(--muted);font-size:14px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.where{font-size:15px}
-.where small{display:block;color:var(--muted);font-size:14px}
-.when{font-size:15px;font-variant-numeric:tabular-nums}
-.when small{display:block;color:var(--accent);font-weight:600;font-size:13px}
-.price{text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
-.chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
-.gig.open .chev{transform:rotate(-135deg)}
+/* Year Header */
+.year-head{display:flex;align-items:baseline;gap:14px;border-bottom:3px solid #ffffff;padding-bottom:8px;margin:44px 0 20px}
+.year-head h2{font:400 3.2rem/1 var(--display);letter-spacing:1px;margin:0;color:#ffffff}
+.year-head span{color:var(--muted);font-size:1.05rem;font-weight:400}
 
-.detail{display:none;padding:8px 4px 28px 76px}
-.gig.open .detail{display:block}
-.detail .top{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
-.detail .ticket{max-height:340px;max-width:100%;border-radius:6px;box-shadow:0 1px 2px rgba(22,30,48,.2);cursor:zoom-in}
-.detail p{margin:0 0 12px;max-width:62ch;white-space:pre-wrap}
-.facts{color:var(--muted);font-size:14px;margin-bottom:12px}
-.photos{columns:220px;column-gap:10px;margin-top:20px}
-.photos img{width:100%;display:block;margin:0 0 10px;border-radius:6px;cursor:zoom-in;break-inside:avoid}
-.actions{display:flex;gap:8px;margin-top:12px}
+/* Gig Row Card */
+.list{display:flex;flex-direction:column;gap:12px}
+.gig-card{
+  display:flex;align-items:center;width:100%;text-align:left;
+  background:var(--paper);border:1px solid rgba(255,255,255,0.07);
+  border-radius:14px;padding:16px 22px;cursor:pointer;
+  transition:transform .15s ease,background-color .15s ease,border-color .15s ease;
+}
+.gig-card:hover{background:var(--paper-hover);border-color:rgba(255,255,255,0.2);transform:translateY(-2px)}
+
+/* Landscape Ticket Thumbnail */
+.thumb{
+  width:136px;height:58px;border-radius:4px;background:#262329;
+  border:1px solid rgba(255,255,255,0.08);overflow:hidden;
+  margin-right:24px;flex-shrink:0;box-shadow:0 4px 10px rgba(0,0,0,0.45);
+}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.empty-thumb{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+
+/* Stacked Coral Date */
+.gig-date{display:flex;flex-direction:column;color:var(--accent);min-width:94px;margin-right:26px;flex-shrink:0}
+.date-day{font:400 2.15rem/.95 var(--display);letter-spacing:.5px}
+.date-my{font-size:0.92rem;font-weight:700;margin-top:3px;line-height:1.2}
+
+/* Headliner & Support/Venue */
+.gig-info{min-width:0;flex:1}
+.title{font:400 1.85rem/1.08 var(--display);letter-spacing:.4px;color:#ffffff;margin:0 0 4px 0}
+.sub{color:var(--muted);font-size:0.98rem;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .empty{padding:56px 0;color:var(--muted)}
 .empty b{display:block;color:var(--ink);font:800 24px var(--head);margin-bottom:6px}
 footer{margin-top:48px;color:var(--muted);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.notice{color:#3b2f00;background:#fff4d6;border:1px solid #e6c766;padding:10px 14px;border-radius:8px;margin-top:16px;font-size:14px}
+.notice{color:#ffe8a3;background:#2e2508;border:1px solid #6e5814;padding:10px 14px;border-radius:8px;margin-top:16px;font-size:14px}
 
-dialog{border:0;border-radius:12px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(22,30,48,.35)}
-dialog::backdrop{background:rgba(22,30,48,.55)}
+/* Dialogs & Detail Tile Modal */
+dialog{border:1px solid rgba(255,255,255,0.15);border-radius:16px;padding:0;max-width:600px;width:calc(100% - 24px);background:#1b191e;color:var(--ink);box-shadow:0 24px 64px rgba(0,0,0,.75)}
+dialog::backdrop{background:rgba(0,0,0,.78);backdrop-filter:blur(4px)}
+
+.tile-wrap{padding:26px;position:relative}
+.tile-close{position:absolute;top:16px;right:18px;background:rgba(255,255,255,0.08);border:0;color:var(--muted);width:32px;height:32px;border-radius:50%;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.tile-close:hover{background:rgba(255,255,255,0.16);color:#fff}
+.tile-ticket{width:100%;max-height:280px;object-fit:contain;background:#121113;border-radius:8px;margin-bottom:20px;border:1px solid var(--line);cursor:zoom-in;display:block}
+.tile-title{font:400 2.2rem/1.05 var(--display);letter-spacing:.5px;margin:0 0 6px;padding-right:36px}
+.tile-sub{color:var(--muted);font-size:1rem;margin:0 0 18px}
+.tile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:16px}
+.meta-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.meta-val{font-size:15px;font-weight:600;margin-top:2px}
+.meta-val.coral{color:var(--accent)}
+.tile-desc{margin:0 0 16px;white-space:pre-wrap;color:#d6d3db;font-size:15px}
+.photos{columns:180px;column-gap:10px;margin-top:16px}
+.photos img{width:100%;display:block;margin:0 0 10px;border-radius:6px;cursor:zoom-in;break-inside:avoid}
+.actions{display:flex;gap:8px;margin-top:16px}
+
+/* Form Styles */
 .form{padding:24px;display:grid;gap:16px}
 .form h3{margin:0;font:800 26px var(--head)}
 label{display:grid;gap:4px;font-weight:600;font-size:14px}
 label span.hint{font-weight:400;color:var(--muted)}
-input[type=text],input[type=password],input[type=date],input[type=number],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:400;font-size:16px}
+input[type=text],input[type=password],input[type=date],input[type=number],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:400;font-size:16px;color:var(--ink)}
 textarea{min-height:84px;resize:vertical}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .check{display:flex;align-items:center;gap:8px;font-weight:500}
@@ -84,18 +108,22 @@ textarea{min-height:84px;resize:vertical}
 .previews{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .pv{position:relative}
 .pv img{height:84px;width:auto;border-radius:6px;display:block}
-.pv button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--ink);color:#fff;cursor:pointer;line-height:1}
+.pv button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--accent);color:#fff;cursor:pointer;line-height:1}
 .formactions{display:flex;justify-content:flex-end;gap:10px}
 .btn:disabled{opacity:.55;cursor:default}
 .err{color:var(--danger);font-size:14px;min-height:1em}
-#lightbox{max-width:96vw;background:transparent;box-shadow:none}
+
+#lightbox{max-width:96vw;background:transparent;box-shadow:none;border:0}
 #lightbox img{max-width:94vw;max-height:90vh;display:block;margin:auto;border-radius:6px}
 
-@media (max-width:720px){
-  .row{grid-template-columns:48px minmax(0,1fr) auto 16px;grid-template-areas:"t m p c" "t w p c" "t d p c";gap:2px 12px;align-items:start}
-  .thumb{grid-area:t;width:48px;height:62px}
-  .row>.main{grid-area:m}.row>.where{grid-area:w}.row>.when{grid-area:d}.row>.price{grid-area:p}.row>.chev{grid-area:c;margin-top:8px}
-  .detail{padding-left:4px}
+@media (max-width:680px){
+  .gig-card{padding:14px 16px;gap:12px}
+  .thumb{width:96px;height:44px;margin-right:4px}
+  .gig-date{min-width:74px;margin-right:4px}
+  .date-day{font-size:1.7rem}
+  .date-my{font-size:0.8rem}
+  .title{font-size:1.45rem}
+  .sub{font-size:0.88rem;white-space:normal}
   .two{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -118,13 +146,19 @@ textarea{min-height:84px;resize:vertical}
   </footer>
 </div>
 
+<!-- DETAIL TILE MODAL -->
+<dialog id="detailDlg">
+  <div class="tile-wrap" id="detailBody"></div>
+</dialog>
+
+<!-- ADD / EDIT FORM DIALOG -->
 <dialog id="dlg">
   <div class="form">
     <h3 id="dlgTitle">Add gig</h3>
     <label>Event name <span class="hint">Optional. Use for festivals or named events, e.g. Download Festival</span>
       <input type="text" id="eventName" autocomplete="off">
     </label>
-    <label>Bands <span class="hint">Separate with commas</span>
+    <label>Bands <span class="hint">Separate with commas (first band is headliner)</span>
       <input type="text" id="bands" autocomplete="off">
     </label>
     <div class="two">
@@ -160,16 +194,37 @@ textarea{min-height:84px;resize:vertical}
 const IN_CLAUDE=!!(window.claude&&window.claude.use);
 const DATA_PATH='data/gigs.json';
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&','<':'<','>':'>','"':'"',"'":'''}[c]));
 let db=null, assets=null, downloads=null, canEdit=false, loaded=false;
-let gigs=[], editingId=null, openIds=new Set(), draft={ticket:null,photos:[]};
-/* Image refs: a data URL (new, unsaved), an asset id (saved in Claude), or a relative path (GitHub copy) */
+let gigs=[], editingId=null, draft={ticket:null,photos:[]};
 const src=p=>p.startsWith('data:')?p:p.includes('/')?encodeURI(p):'/_blob/'+p;
 
 /* ---------- helpers ---------- */
 const parse=d=>new Date(d+'T00:00:00');
 const dayCount=g=>Math.max(1,Math.round((parse(g.end||g.start)-parse(g.start))/864e5)+1);
 const fmt=(d,o)=>parse(d).toLocaleDateString('en-GB',o);
+
+function stackedDate(g){
+  const a=parse(g.start);
+  if(!g.end||g.end===g.start){
+    return {
+      day: a.toLocaleDateString('en-GB',{day:'numeric'}),
+      my: a.toLocaleDateString('en-GB',{month:'short',year:'numeric'})
+    };
+  }
+  const b=parse(g.end);
+  if(a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()){
+    return {
+      day: `${a.getDate()}–${b.getDate()}`,
+      my: b.toLocaleDateString('en-GB',{month:'short',year:'numeric'})
+    };
+  }
+  return {
+    day: `${a.getDate()} ${a.toLocaleDateString('en-GB',{month:'short'})}`,
+    my: `– ${b.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}`
+  };
+}
+
 function dateLabel(g){
   if(!g.end||g.end===g.start) return fmt(g.start,{day:'numeric',month:'short',year:'numeric'});
   const a=parse(g.start),b=parse(g.end);
@@ -177,8 +232,23 @@ function dateLabel(g){
     return `${a.getDate()}–${fmt(g.end,{day:'numeric',month:'short',year:'numeric'})}`;
   return `${fmt(g.start,{day:'numeric',month:'short'})} – ${fmt(g.end,{day:'numeric',month:'short',year:'numeric'})}`;
 }
+
 const money=p=>p==null||p===''?'':'£'+(Number(p)%1?Number(p).toFixed(2):Number(p));
+const headlinerOf=g=>g.eventName||g.bands[0]||'Untitled gig';
 const titleOf=g=>g.eventName||g.bands.join(', ')||'Untitled gig';
+
+function sublineOf(g){
+  const parts=[];
+  if(g.eventName && g.bands.length){
+    parts.push(g.bands.join(', '));
+  } else if(!g.eventName && g.bands.length > 1){
+    parts.push('with ' + g.bands.slice(1).join(', '));
+  }
+  const loc=[g.venue, g.city].filter(Boolean).join(', ');
+  if(loc) parts.push(loc);
+  return parts.join(' · ');
+}
+
 const norm=(d,id)=>({...d,id:id||d.id,bands:d.bands||[],photos:d.photos||[],ticket:d.ticket||null,end:d.end||d.start});
 function notice(msg,ms){
   $('notice').innerHTML=msg?`<div class="notice">${esc(msg)}</div>`:'';
@@ -228,49 +298,110 @@ function render(){
       :`<div class="empty"><b>No gigs logged yet</b>${canEdit?'Select Add gig to log the first one.':''}</div>`;
     return;
   }
-  let html='',year=null;
+
+  // Group gigs by year so we can show "2002  1 gig"
+  const byYear=new Map();
   for(const g of shown){
     const y=g.start.slice(0,4);
-    if(y!==year){ if(year!==null) html+='</div>'; html+=`<h2 class="year">${y}</h2><div class="list">`; year=y; }
-    const n=dayCount(g), open=openIds.has(g.id);
-    const sub=g.eventName&&g.bands.length?g.bands.join(', '):'';
-    html+=`<div class="gig${open?' open':''}" data-id="${esc(g.id)}">
-      <button class="row" aria-expanded="${open}">
-        <div class="thumb">${g.ticket?`<img src="${esc(src(g.ticket))}" alt="Ticket for ${esc(titleOf(g))}">`:''}</div>
-        <div class="main"><div class="title">${esc(titleOf(g))}</div>${sub?`<div class="sub">${esc(sub)}</div>`:''}</div>
-        <div class="where">${esc(g.venue)}<small>${esc(g.city)}</small></div>
-        <div class="when">${dateLabel(g)}${n>1?`<small>${n} days</small>`:''}</div>
-        <div class="price">${money(g.price)}</div>
-        <div class="chev" aria-hidden="true"></div>
-      </button>
-      <div class="detail">
-        <div class="top">
-          ${g.ticket?`<img class="ticket" src="${esc(src(g.ticket))}" alt="Ticket">`:''}
-          <div>
-            ${g.eventName&&g.bands.length?`<div class="facts">${esc(g.bands.join(', '))}</div>`:''}
-            ${g.description?`<p>${esc(g.description)}</p>`:''}
-            ${canEdit?`<div class="actions"><button class="btn small" data-act="edit">Edit</button><button class="btn small danger" data-act="del">Delete</button></div>`:''}
-          </div>
-        </div>
-        ${g.photos.length?`<div class="photos">${g.photos.map((p,i)=>`<img src="${esc(src(p))}" alt="Photo ${i+1} from ${esc(titleOf(g))}">`).join('')}</div>`:''}
-      </div>
-    </div>`;
+    if(!byYear.has(y)) byYear.set(y,[]);
+    byYear.get(y).push(g);
   }
-  list.innerHTML=html+'</div>';
+
+  let html='';
+  for(const [year, yearGigs] of byYear){
+    const yrCount=yearGigs.reduce((n,g)=>n+dayCount(g),0);
+    html+=`<section>
+      <div class="year-head">
+        <h2>${year}</h2>
+        <span>${yrCount} ${yrCount===1?'gig':'gigs'}</span>
+      </div>
+      <div class="list">`;
+
+    for(const g of yearGigs){
+      const dt=stackedDate(g);
+      const sub=sublineOf(g);
+      html+=`<button type="button" class="gig-card" data-id="${esc(g.id)}">
+        ${g.ticket
+          ? `<div class="thumb"><img src="${esc(src(g.ticket))}" alt="Ticket for ${esc(headlinerOf(g))}"></div>`
+          : `<div class="thumb empty-thumb">No stub</div>`}
+        <div class="gig-date">
+          <span class="date-day">${esc(dt.day)}</span>
+          <span class="date-my">${esc(dt.my)}</span>
+        </div>
+        <div class="gig-info">
+          <div class="title">${esc(headlinerOf(g))}</div>
+          ${sub?`<div class="sub">${esc(sub)}</div>`:''}
+        </div>
+      </button>`;
+    }
+    html+='</div></section>';
+  }
+  list.innerHTML=html;
+}
+
+/* ---------- Detail Tile Popup ---------- */
+function openDetailTile(g){
+  if(!g) return;
+  const n=dayCount(g);
+  const supportText=g.eventName
+    ? g.bands.join(', ')
+    : (g.bands.length>1 ? 'with ' + g.bands.slice(1).join(', ') : '');
+  const loc=[g.venue,g.city].filter(Boolean).join(', ');
+
+  $('detailBody').innerHTML=`
+    <button type="button" class="tile-close" id="closeTileBtn" aria-label="Close">×</button>
+    ${g.ticket?`<img class="tile-ticket" src="${esc(src(g.ticket))}" alt="Ticket for ${esc(headlinerOf(g))}">`:''}
+    <h3 class="tile-title">${esc(headlinerOf(g))}</h3>
+    ${supportText?`<p class="tile-sub">${esc(supportText)}</p>`:''}
+    <div class="tile-grid">
+      <div>
+        <div class="meta-lbl">Date</div>
+        <div class="meta-val coral">${esc(dateLabel(g))}${n>1?` (${n} days)`:''}</div>
+      </div>
+      ${loc?`<div>
+        <div class="meta-lbl">Venue</div>
+        <div class="meta-val">${esc(loc)}</div>
+      </div>`:''}
+      ${money(g.price)?`<div>
+        <div class="meta-lbl">Price</div>
+        <div class="meta-val">${esc(money(g.price))}</div>
+      </div>`:''}
+    </div>
+    ${g.description?`<p class="tile-desc">${esc(g.description)}</p>`:''}
+    ${g.photos.length?`<div class="photos">${g.photos.map((p,i)=>`<img src="${esc(src(p))}" alt="Photo ${i+1} from ${esc(headlinerOf(g))}">`).join('')}</div>`:''}
+    ${canEdit?`<div class="actions">
+      <button type="button" class="btn small" data-act="edit" data-id="${esc(g.id)}">Edit</button>
+      <button type="button" class="btn small danger" data-act="del" data-id="${esc(g.id)}">Delete</button>
+    </div>`:''}
+  `;
+  $('detailDlg').showModal();
 }
 
 $('list').addEventListener('click',e=>{
-  const gig=e.target.closest('.gig'); if(!gig) return;
-  const id=gig.dataset.id;
-  const act=e.target.closest('[data-act]');
-  if(act){
-    if(act.dataset.act==='edit') openForm(gigs.find(g=>g.id===id));
-    if(act.dataset.act==='del') removeGig(id);
+  const card=e.target.closest('.gig-card');
+  if(!card) return;
+  openDetailTile(gigs.find(g=>g.id===card.dataset.id));
+});
+
+$('detailDlg').addEventListener('click',e=>{
+  if(e.target===$('detailDlg') || e.target.closest('#closeTileBtn')){
+    $('detailDlg').close();
     return;
   }
-  if(e.target.matches('.detail img')){ $('lbImg').src=e.target.src; $('lightbox').showModal(); return; }
-  if(e.target.closest('.row')){ openIds.has(id)?openIds.delete(id):openIds.add(id); render(); }
+  if(e.target.matches('.tile-ticket, .photos img')){
+    $('lbImg').src=e.target.src;
+    $('lightbox').showModal();
+    return;
+  }
+  const act=e.target.closest('[data-act]');
+  if(act){
+    const id=act.dataset.id;
+    $('detailDlg').close();
+    if(act.dataset.act==='edit') openForm(gigs.find(g=>g.id===id));
+    if(act.dataset.act==='del') removeGig(id);
+  }
 });
+
 $('lightbox').addEventListener('click',()=>$('lightbox').close());
 $('search').addEventListener('input',render);
 
@@ -330,7 +461,7 @@ $('save').onclick=async()=>{
       city:$('city').value.trim(),price:pv===''?null:Number(pv),description:$('desc').value.trim(),ticket:ticket||null,photos});
     const keep=new Set([ticket,...photos]);
     for(const p of old?[old.ticket,...old.photos]:[]) if(p&&!keep.has(p)&&assets){try{await assets.delete(p);}catch(e){}}
-    openIds.add(id); $('dlg').close();
+    $('dlg').close();
   }catch(x){$('err').textContent=x.message||'Could not save the gig.';}
   busy(false);
 };
@@ -343,7 +474,7 @@ async function removeGig(id){
   }catch(x){notice(x.message||'Could not delete the gig.');}
 }
 
-/* ---------- export for GitHub: a zip with year/month folders for each gig, plus data/gigs.json ---------- */
+/* ---------- export for GitHub ---------- */
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const BAD='/:*?<>|'+String.fromCharCode(34,92);
 const cleanName=s=>[...s].filter(c=>!BAD.includes(c)).join('').split(' ').filter(Boolean).join(' ').trim().slice(0,60);
