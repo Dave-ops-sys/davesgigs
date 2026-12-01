@@ -1,11 +1,44 @@
 [
   {
+    "eventName": "",
+    "bands": [
+      "InMe"
+    ],
+    "start": "2010-05-01",
+    "end": "2010-05-01",
+    "venue": "Academy 4",
+    "city": "Manchester",
+    "price": 10,
+    "description": "",
+    "ticket": "Archive/2010/05 May/2010-05-01 InMe/ticket.jpg",
+    "photos": [],
+    "id": "gmx4nqd2bdq90"
+  },
+  {
+    "eventName": "",
+    "bands": [
+      "SikTh"
+    ],
+    "start": "2003-11-01",
+    "end": "2003-11-01",
+    "venue": "Academy 3",
+    "city": "Manchester",
+    "price": 7,
+    "description": "",
+    "ticket": "Archive/2003/11 November/2003-11-01 SikTh/ticket.jpg",
+    "photos": [
+      "Archive/2003/11 November/2003-11-01 SikTh/photo-1.jpg",
+      "Archive/2003/11 November/2003-11-01 SikTh/photo-2.jpg"
+    ],
+    "id": "gmx4noz9a41g2"
+  },
+  {
     "bands": [
       "KoЯn",
       "Puddle Of Mudd"
     ],
     "city": "Manchester",
-    "description": "First time seeing KoЯn",
+    "description": "First time seeing KoЯn. I recall they opened with 'Here to stay' and the place erupted. \nThis was also my first experience of seeing a band and being disappointed with how bad they sounded live, i am of course talking about Puddle Of Mudd.",
     "end": "2002-09-12",
     "eventName": "",
     "photos": [],
@@ -16,13 +49,31 @@
     "id": "gmx3vkzsrhidz"
   },
   {
+    "eventName": "",
+    "bands": [
+      "Murderdolls",
+      "Antiproduct"
+    ],
+    "start": "2002-09-10",
+    "end": "2002-09-10",
+    "venue": "Academy 2",
+    "city": "Manchester",
+    "price": 10,
+    "description": "",
+    "ticket": "Archive/2002/09 September/2002-09-10 Murderdolls/ticket.jpg",
+    "photos": [
+      "Archive/2002/09 September/2002-09-10 Murderdolls/photo-1.jpg"
+    ],
+    "id": "gmx4n4dyr3p3d"
+  },
+  {
     "bands": [
       "Sum 41",
       "Reel Big Fish",
       "Wilt"
     ],
     "city": "Manchester",
-    "description": "First ever gig.",
+    "description": "First ever gig and experience of seeing a mosh pit.",
     "end": "2002-03-16",
     "eventName": "",
     "photos": [
