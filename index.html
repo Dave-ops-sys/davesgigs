@@ -236,9 +236,9 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
     <h3>Bulk import gigs</h3>
     <div class="seg"><button type="button" class="on" data-mode="files">From ticket files</button><button type="button" data-mode="text">Paste a list</button></div>
     <div id="bulkFilesWrap">
-      <p class="rhint" style="margin:0">Name each ticket image in this pattern, then choose all of them at once. Each image becomes the gig’s ticket.</p>
-      <div class="tpl"><code id="tplText">YYYY-MM-DD - Headliner, Support, Support - Venue - City - Price - ticketname.jpg</code><button type="button" class="btn small" id="tplCopy">Copy</button></div>
-      <p class="rhint" style="margin:0">Example: <code>2010-08-15 - InMe, Press To Meco, The Sword - Academy 2 - Manchester - 20 - ticket.jpg</code><br>The first act is the headliner and the rest are support. Price is a number. Keep a space either side of each hyphen. For a multi-day event write the date as <code>2010-08-15 to 2010-08-17</code>.</p>
+      <p class="rhint" style="margin:0">Name each ticket image in this pattern, then choose all of them at once. Any image file that fits the pattern is treated as the ticket. The last part can be any name, or left out, so the files don’t need to be called “ticket”.</p>
+      <div class="tpl"><code id="tplText">YYYY-MM-DD - Headliner, Support, Support - Venue - City - Price - anything.jpg</code><button type="button" class="btn small" id="tplCopy">Copy</button></div>
+      <p class="rhint" style="margin:0">Examples: <code>2010-08-15 - InMe, Press To Meco, The Sword - Academy 2 - Manchester - 20 - front.jpg</code> or <code>2011-03-02 - Korn - MEN Arena - Manchester - 27.45.jpg</code><br>The first act is the headliner and the rest are support. Price is a number. Keep a space either side of each hyphen. For a multi-day event write the date as <code>2010-08-15 to 2010-08-17</code>.</p>
       <label class="drop" id="bulkDrop"><input type="file" id="bulkFileInput" accept="image/*,.heic,.heif" multiple>Choose ticket images, or drop them here</label>
       <label class="check"><input type="checkbox" id="bulkTidy" checked> Tidy capitalisation (names written all in lower case become Title Case)</label>
     </div>
@@ -859,9 +859,9 @@ function parseFiles(){
   const tc=s=>tid?tidyCase(s):s;
   for(const file of bulkFiles){
     const fail=(err,skip)=>rows.push({file:file.name,fileObj:file,ok:false,skip:!!skip,err,date:'',band:'',support:'',venue:'',city:'',price:''});
-    const parts=file.name.replace(IMG_EXT,'').split(' - ').map(s=>s.trim());
+    const parts=file.name.replace(IMG_EXT,'').split(/\s+[-–—]\s+/).map(s=>s.trim());
     const n=parts.length;
-    if(n<5){fail('Name should be: date - acts - venue - city - price - ticketname');continue;}
+    if(n<5){fail('Name should be: date - acts - venue - city - price (and optionally - any name)');continue;}
     let acts,venue,city,price;
     if(n===5) [,acts,venue,city,price]=parts;
     else {price=parts[n-2];city=parts[n-3];venue=parts[n-4];acts=parts.slice(1,n-4).join(' - ');}
