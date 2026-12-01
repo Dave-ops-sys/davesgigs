@@ -166,6 +166,14 @@ textarea{min-height:84px;resize:vertical}
 .art ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
 .gl{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--accent);font-weight:600;font-size:15px}
 .gl:hover{text-decoration:underline}
+#artistJump{position:sticky;top:0;z-index:5;background:var(--bg)}
+.ahead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:6px}
+.ahead h2{margin:0;font:400 clamp(36px,7vw,56px)/1.05 var(--head)}
+.asub{color:var(--muted);font-size:15px;margin:6px 0 0;max-width:62ch}
+.blist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:2px 28px}
+.bn{background:none;border:0;padding:6px 0;text-align:left;cursor:pointer;font-size:16px;font-weight:600;color:var(--ink)}
+.bn:hover .nm{color:var(--accent);text-decoration:underline}
+.bc{color:var(--muted);font-weight:400}
 #importBanner:not(:empty){margin-top:20px}
 .bbtns{display:flex;gap:8px}
 #filterBanner .fbanner{justify-content:flex-start}
@@ -561,35 +569,39 @@ window.addEventListener('hashchange',route);
 /* ---------- artist A-Z tab ---------- */
 const FOLD={'Æ':'AE','æ':'ae','Ø':'O','ø':'o','Œ':'OE','œ':'oe','ß':'ss','Ł':'L','ł':'l','Đ':'D','đ':'d'};
 const sortName=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[ÆæØøŒœßŁłĐđ]/g,c=>FOLD[c]).replace(/^the\s+/i,'').trim();
+let artistList=[], artistQuery='';
 function renderArtists(){
   const map=new Map();
   for(const g of gigs) for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))){
-    const e=map.get(bKey(b))||{name:b,gigs:[]}; e.gigs.push(g); map.set(bKey(b),e);
+    const e=map.get(bKey(b))||{name:b,n:0}; e.n++; map.set(bKey(b),e);
   }
-  const list=[...map.values()].sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true}));
+  artistList=[...map.values()].sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true}));
+  if(!artistList.length){$('artistsView').innerHTML=`<div class="empty"><b>No artists yet</b>${loaded?'Artists appear here once you have logged some gigs.':'Loading…'}</div>`;return;}
+  const had=document.activeElement&&document.activeElement.id==='artistFind';
+  $('artistsView').innerHTML=`<div class="ahead"><div><h2>Every band, A-Z · <span id="artistTotal"></span></h2><p class="asub">Number of times seen in brackets, counted once per event. Tap a band to see those gigs. Sorted ignoring a leading “The”.</p></div><input class="search" id="artistFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(artistQuery)}"></div><div id="artistJump"></div><div id="artistBody"></div>`;
+  fillArtists();
+  if(had){const f=$('artistFind'); f.focus(); if(f.setSelectionRange) f.setSelectionRange(f.value.length,f.value.length);}
+}
+function fillArtists(){
+  const q=artistQuery.trim().toLowerCase();
+  const list=q?artistList.filter(e=>e.name.toLowerCase().includes(q)):artistList;
+  $('artistTotal').textContent=q?`${list.length} of ${artistList.length}`:artistList.length;
   const letterOf=n=>{const c=sortName(n).charAt(0).toUpperCase();return /[A-Z]/.test(c)?c:'#';};
   const groups=new Map();
   for(const e of list){const L=letterOf(e.name); if(!groups.has(L)) groups.set(L,[]); groups.get(L).push(e);}
   const letters=['#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
-  const idOf=L=>'L-'+(L==='#'?'num':L);
-  if(!list.length){$('artistsView').innerHTML=`<div class="empty"><b>No artists yet</b>${loaded?'Artists appear here once you have logged some gigs.':'Loading…'}</div>`;return;}
-  const jump=`<div class="jump" role="navigation" aria-label="Jump to letter">${letters.map(L=>`<button data-letter="${L==='#'?'num':L}"${groups.has(L)?'':' disabled'}>${L}</button>`).join('')}</div>`;
-  let html=`<div class="shead"><h2>Artist A-Z</h2><span class="sub" style="margin:0">${list.length} artist${list.length===1?'':'s'}</span></div>${jump}`;
+  $('artistJump').innerHTML=`<div class="jump" role="navigation" aria-label="Jump to letter">${letters.map(L=>`<button data-letter="${L==='#'?'num':L}"${groups.has(L)?'':' disabled'}>${L}</button>`).join('')}</div>`;
+  if(!list.length){$('artistBody').innerHTML=`<div class="empty"><b>No match</b>No band matching “${esc(artistQuery.trim())}”.</div>`;return;}
+  let html='';
   for(const L of letters){
     const items=groups.get(L); if(!items) continue;
-    html+=`<section class="letter" id="${idOf(L)}"><h3 class="lh">${L}</h3><div class="alist">`;
-    for(const e of items){
-      const shows=[...e.gigs].sort((a,b)=>a.start.localeCompare(b.start));
-      html+=`<div class="art"><div class="an">${esc(e.name)}</div><div class="cnt">${shows.length} show${shows.length===1?'':'s'}</div><ul>${shows.map(g=>{
-        const where=g.eventName||[g.venue,g.city].filter(Boolean).join(', ');
-        return `<li><button class="gl" data-gig="${esc(g.id)}">${esc(fmt(g.start,{day:'numeric',month:'short',year:'numeric'}))}${where?` · ${esc(where)}`:''}</button></li>`;}).join('')}</ul></div>`;
-    }
-    html+='</div></section>';
+    html+=`<section class="letter" id="L-${L==='#'?'num':L}"><h3 class="lh">${L}</h3><div class="blist">${items.map(e=>`<button class="bn" data-band="${esc(e.name)}" title="See every gig with ${esc(e.name)}"><span class="nm">${esc(e.name)}</span> <span class="bc">(${e.n})</span></button>`).join('')}</div></section>`;
   }
-  $('artistsView').innerHTML=html;
+  $('artistBody').innerHTML=html;
 }
+$('artistsView').addEventListener('input',e=>{if(e.target.id==='artistFind'){artistQuery=e.target.value;fillArtists();}});
 $('artistsView').addEventListener('click',e=>{
-  const g=e.target.closest('[data-gig]'); if(g){openTile(g.dataset.gig);return;}
+  const bn=e.target.closest('[data-band]'); if(bn){bandName=bn.dataset.band;bandKey=bKey(bandName);yearSel='';$('search').value='';go('gigs');window.scrollTo(0,0);return;}
   const l=e.target.closest('[data-letter]');
   if(l&&!l.disabled){const t=document.getElementById('L-'+l.dataset.letter); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:'smooth',block:'start'});}
 });
