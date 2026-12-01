@@ -168,6 +168,7 @@ textarea{min-height:84px;resize:vertical}
 .gl:hover{text-decoration:underline}
 #importBanner:not(:empty){margin-top:20px}
 .bbtns{display:flex;gap:8px}
+#filterBanner .fbanner{justify-content:flex-start}
 #importDlg{max-width:900px}
 .seg{display:flex;gap:6px}
 .seg button{border:1.5px solid var(--ink);background:#fff;border-radius:999px;padding:7px 16px;font-weight:600;cursor:pointer}
@@ -453,7 +454,7 @@ function render(){
       &&(!q||[g.eventName,g.venue,g.city,g.description,...g.bands].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>b.start.slice(0,4).localeCompare(a.start.slice(0,4))||a.start.localeCompare(b.start));
   const n=bandKey?bandCount(bandKey):0;
-  $('filterBanner').innerHTML=bandKey?`<div class="fbanner"><span>Every gig with <b>${esc(bandName)}</b>: seen ${n} time${n===1?'':'s'}</span><button class="btn small" data-clear>Show all gigs</button></div>`:'';
+  $('filterBanner').innerHTML=bandKey?`<div class="fbanner"><span>Showing gigs with <b>${esc(bandName)}</b> (seen ${n} time${n===1?'':'s'})</span><button class="btn small" data-clear>Clear filter ✕</button></div>`:'';
   const list=$('list');
   if(!loaded){list.innerHTML='<div class="empty">Loading gigs…</div>';return;}
   if(!shown.length){
@@ -549,7 +550,7 @@ $('statsView').addEventListener('click',e=>{
 });
 $('statsView').addEventListener('input',e=>{if(e.target.id==='bandFind'){bandQuery=e.target.value;$('bandList').innerHTML=bandListHtml();}});
 $('statsView').addEventListener('change',e=>{if(e.target.id==='periodSel'){period=e.target.value;render();}});
-document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t) go(t.dataset.tab);});
+document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t){ if(t.dataset.tab==='gigs'){bandKey=null;bandName='';} go(t.dataset.tab); }});
 function route(){view=({'#stats':'stats','#artists':'artists'})[location.hash]||'gigs';render();}
 function go(name){
   if(location.hash==='#'+name||(name==='gigs'&&!location.hash)){view=name;render();}
@@ -600,7 +601,7 @@ function openTile(id){
   $('tileBody').innerHTML=`<button class="x" data-close aria-label="Close">×</button>
     <div class="tdate">${esc(longDate(g))}</div>
     <h2>${esc(titleOf(g))}</h2>
-    ${g.bands.length?`<div class="chips lineup"><span class="lbl">Line-up</span>${g.bands.map(b=>{const k=bandCount(bKey(b));return `<button class="chip" data-band="${esc(b)}" title="See every gig with ${esc(b)}">${esc(b)}<small>${k}×</small></button>`;}).join('')}</div>`:''}
+    ${g.bands.length?`<div class="chips lineup"><span class="lbl">Line-up</span>${g.bands.map(b=>`<button class="chip" data-band="${esc(b)}" title="See every gig with ${esc(b)}">${esc(b)}</button>`).join('')}</div>`:''}
     ${facts.length?`<div class="vrow">${facts.map(x=>`<span><em>${x[0]}</em> <b>${esc(x[1])}</b></span>`).join('')}</div>`:''}
     ${g.description?`<p class="desc">${esc(g.description)}</p>`:''}
     ${g.ticket||g.photos.length?`<h4>Photos and tickets</h4><div class="media">${[...(g.ticket?[{p:g.ticket,l:'Ticket',c:' tick'}]:[]),...g.photos.map(p=>({p,l:'Photo',c:''}))].map(m=>`<figure class="m${m.c}"><img src="${esc(src(m.p))}" alt="${m.l} from ${esc(titleOf(g))}. Select to view full size." title="Select to view full size"><figcaption>${m.l}</figcaption></figure>`).join('')}</div>`:''}
