@@ -118,8 +118,8 @@ textarea{min-height:84px;resize:vertical}
 #lightbox img{max-width:94vw;max-height:90vh;display:block;margin:auto;border-radius:6px}
 
 [hidden]{display:none!important}
-.tabs{display:flex;gap:6px;border-bottom:3px solid var(--ink);margin-bottom:22px}
-.tabs button[data-tab]{border:0;background:none;padding:10px 26px;border-radius:12px 12px 0 0;font:700 17px var(--body);cursor:pointer;color:var(--ink)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:3px solid var(--ink);margin-bottom:22px}
+.tabs button[data-tab]{border:0;background:none;padding:10px 20px;border-radius:12px 12px 0 0;font:700 17px var(--body);cursor:pointer;color:var(--ink)}
 .tabs button[data-tab]:hover{background:var(--card)}
 .tabs button[aria-selected=true]{background:var(--ink);color:#fff}
 
@@ -153,6 +153,19 @@ textarea{min-height:84px;resize:vertical}
 .col .l{color:var(--muted);margin-top:6px}
 
 .pv .btn{display:block;margin-top:6px}
+.jump{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px;background:var(--bg);padding:10px 0;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.jump button{min-width:34px;height:34px;border:1.5px solid var(--ink);background:#fff;border-radius:8px;font-weight:700;cursor:pointer}
+.jump button:hover:not(:disabled){background:var(--ink);color:#fff}
+.jump button:disabled{opacity:.3;cursor:default;border-color:var(--line)}
+.letter{scroll-margin-top:64px;margin-top:22px}
+.lh{font:400 clamp(44px,8vw,64px)/1 var(--head);margin:0 0 12px;padding-bottom:8px;border-bottom:3px solid var(--ink)}
+.alist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.art{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.art .an{font:400 28px/1.1 var(--head)}
+.art .cnt{color:var(--muted);font-size:14px;margin-top:2px}
+.art ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.gl{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--accent);font-weight:600;font-size:15px}
+.gl:hover{text-decoration:underline}
 #importBanner:not(:empty){margin-top:20px}
 .bbtns{display:flex;gap:8px}
 #importDlg{max-width:900px}
@@ -196,7 +209,7 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
     <div class="tiles" id="heroTiles" aria-live="polite"></div>
     <div class="most" id="mostBand" hidden></div>
   </header>
-  <nav class="tabs" aria-label="Sections"><button data-tab="gigs">Gigs</button><button data-tab="stats">Stats</button><button class="btn" id="bulkBtn" hidden>Bulk import</button><button class="btn primary" id="add" hidden>Add gig</button></nav>
+  <nav class="tabs" aria-label="Sections"><button data-tab="gigs">Gigs</button><button data-tab="stats">Stats</button><button data-tab="artists">Artist A-Z</button><button class="btn" id="bulkBtn" hidden>Bulk import</button><button class="btn primary" id="add" hidden>Add gig</button></nav>
   <div id="notice"></div>
   <div id="gigsView">
   <div class="bar">
@@ -211,6 +224,7 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
   <main id="list"></main>
   </div>
   <section id="statsView" hidden></section>
+  <section id="artistsView" hidden></section>
   <footer>
     <span id="status"></span>
     <button class="btn small" id="export" hidden>Export for GitHub</button>
@@ -388,7 +402,7 @@ async function uploadImg(d){
 
 /* ---------- render ---------- */
 let collapsed=new Set(), yearSel='', bandKey=null, bandName='';
-let view=location.hash==='#stats'?'stats':'gigs', period='', bandQuery='', statsBands=new Map();
+let view=({'#stats':'stats','#artists':'artists'})[location.hash]||'gigs', period='', bandQuery='', statsBands=new Map();
 const bKey=b=>b.trim().toLowerCase();
 const bandCount=k=>gigs.filter(g=>g.bands.some(b=>bKey(b)===k)).length;
 const mon=d=>d.toLocaleDateString('en-GB',{month:'short'});
@@ -415,9 +429,10 @@ function chrome(){
 }
 function render(){
   chrome();
-  $('gigsView').hidden=view!=='gigs'; $('statsView').hidden=view!=='stats';
+  $('gigsView').hidden=view!=='gigs'; $('statsView').hidden=view!=='stats'; $('artistsView').hidden=view!=='artists';
   document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===view)));
   if(view==='stats'){renderStats();return;}
+  if(view==='artists'){renderArtists();return;}
   $('importBanner').innerHTML=importBanner();
   const days=gigs.reduce((n,g)=>n+dayCount(g),0);
   const allBands=new Map(), allCities=new Set();
@@ -536,12 +551,48 @@ $('statsView').addEventListener('click',e=>{
 $('statsView').addEventListener('input',e=>{if(e.target.id==='bandFind'){bandQuery=e.target.value;$('bandList').innerHTML=bandListHtml();}});
 $('statsView').addEventListener('change',e=>{if(e.target.id==='periodSel'){period=e.target.value;render();}});
 document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t) go(t.dataset.tab);});
-function route(){view=location.hash==='#stats'?'stats':'gigs';render();}
+function route(){view=({'#stats':'stats','#artists':'artists'})[location.hash]||'gigs';render();}
 function go(name){
   if(location.hash==='#'+name||(name==='gigs'&&!location.hash)){view=name;render();}
   else location.hash=name;
 }
 window.addEventListener('hashchange',route);
+
+/* ---------- artist A-Z tab ---------- */
+const FOLD={'Æ':'AE','æ':'ae','Ø':'O','ø':'o','Œ':'OE','œ':'oe','ß':'ss','Ł':'L','ł':'l','Đ':'D','đ':'d'};
+const sortName=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[ÆæØøŒœßŁłĐđ]/g,c=>FOLD[c]).replace(/^the\s+/i,'').trim();
+function renderArtists(){
+  const map=new Map();
+  for(const g of gigs) for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))){
+    const e=map.get(bKey(b))||{name:b,gigs:[]}; e.gigs.push(g); map.set(bKey(b),e);
+  }
+  const list=[...map.values()].sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true}));
+  const letterOf=n=>{const c=sortName(n).charAt(0).toUpperCase();return /[A-Z]/.test(c)?c:'#';};
+  const groups=new Map();
+  for(const e of list){const L=letterOf(e.name); if(!groups.has(L)) groups.set(L,[]); groups.get(L).push(e);}
+  const letters=['#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+  const idOf=L=>'L-'+(L==='#'?'num':L);
+  if(!list.length){$('artistsView').innerHTML=`<div class="empty"><b>No artists yet</b>${loaded?'Artists appear here once you have logged some gigs.':'Loading…'}</div>`;return;}
+  const jump=`<div class="jump" role="navigation" aria-label="Jump to letter">${letters.map(L=>`<button data-letter="${L==='#'?'num':L}"${groups.has(L)?'':' disabled'}>${L}</button>`).join('')}</div>`;
+  let html=`<div class="shead"><h2>Artist A-Z</h2><span class="sub" style="margin:0">${list.length} artist${list.length===1?'':'s'}</span></div>${jump}`;
+  for(const L of letters){
+    const items=groups.get(L); if(!items) continue;
+    html+=`<section class="letter" id="${idOf(L)}"><h3 class="lh">${L}</h3><div class="alist">`;
+    for(const e of items){
+      const shows=[...e.gigs].sort((a,b)=>a.start.localeCompare(b.start));
+      html+=`<div class="art"><div class="an">${esc(e.name)}</div><div class="cnt">${shows.length} show${shows.length===1?'':'s'}</div><ul>${shows.map(g=>{
+        const where=g.eventName||[g.venue,g.city].filter(Boolean).join(', ');
+        return `<li><button class="gl" data-gig="${esc(g.id)}">${esc(fmt(g.start,{day:'numeric',month:'short',year:'numeric'}))}${where?` · ${esc(where)}`:''}</button></li>`;}).join('')}</ul></div>`;
+    }
+    html+='</div></section>';
+  }
+  $('artistsView').innerHTML=html;
+}
+$('artistsView').addEventListener('click',e=>{
+  const g=e.target.closest('[data-gig]'); if(g){openTile(g.dataset.gig);return;}
+  const l=e.target.closest('[data-letter]');
+  if(l&&!l.disabled){const t=document.getElementById('L-'+l.dataset.letter); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:'smooth',block:'start'});}
+});
 
 function openTile(id){
   const g=gigs.find(x=>x.id===id); if(!g) return;
@@ -563,7 +614,7 @@ $('tile').addEventListener('click',e=>{
   const chip=e.target.closest('[data-band]');
   if(chip){
     bandName=chip.dataset.band; bandKey=bKey(bandName); yearSel=''; $('search').value='';
-    $('tile').close(); render(); window.scrollTo({top:0,behavior:'smooth'}); return;
+    $('tile').close(); go('gigs'); window.scrollTo({top:0,behavior:'smooth'}); return;
   }
   const act=e.target.closest('[data-act]');
   if(act){
