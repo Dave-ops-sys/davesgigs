@@ -338,16 +338,15 @@ function notice(msg,ms){
   if(msg&&ms) setTimeout(()=>{$('notice').innerHTML='';},ms);
 }
 let heicLib=null;
+/* heic-to bundles a recent libheif; its "csp" build runs without eval, which the published page does not allow */
 function loadHeic(){
-  if(heicLib) return heicLib;
-  heicLib=new Promise((res,rej)=>{
-    if(window.heic2any) return res(window.heic2any);
-    const s=document.createElement('script');
-    s.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
-    s.onload=()=>window.heic2any?res(window.heic2any):rej(new Error('converter missing'));
-    s.onerror=()=>{heicLib=null;rej(new Error('could not load the HEIC converter'));};
-    document.head.appendChild(s);
-  });
+  if(!heicLib){
+    heicLib=import('https://cdn.jsdelivr.net/npm/heic-to@1.4.2/dist/csp/heic-to.js').then(m=>{
+      const f=m.heicTo||(m.default&&m.default.heicTo)||(window.HeicTo&&window.HeicTo.heicTo);
+      if(typeof f!=='function') throw new Error('converter did not load');
+      return f;
+    }).catch(e=>{heicLib=null;throw new Error('could not load the HEIC converter ('+(e&&e.message||e)+')');});
+  }
   return heicLib;
 }
 const isHeic=f=>/heic|heif/i.test(f.type)||/\.(heic|heif)$/i.test(f.name);
@@ -367,7 +366,7 @@ async function decodeFile(file){
   let im=await attempt(file);
   if(!im&&isHeic(file)){
     try{
-      const conv=await (await loadHeic())({blob:file,toType:'image/jpeg',quality:.9});
+      const conv=await (await loadHeic())({blob:file,type:'image/jpeg',quality:.9});
       im=await attempt(Array.isArray(conv)?conv[0]:conv);
     }catch(e){why.push('heic: '+(e&&e.message||e));}
   }
