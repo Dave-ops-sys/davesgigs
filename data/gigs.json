@@ -1,0 +1,37 @@
+[
+  {
+    "bands": [
+      "KoЯn",
+      "Puddle Of Mudd"
+    ],
+    "city": "Manchester",
+    "description": "First time seeing KoЯn",
+    "end": "2002-09-12",
+    "eventName": "",
+    "photos": [],
+    "price": 27.45,
+    "start": "2002-09-12",
+    "ticket": "Archive/2002/09 September/2002-09-12 KoЯn/ticket.jpg",
+    "venue": "MEN Arena",
+    "id": "gmx3vkzsrhidz"
+  },
+  {
+    "bands": [
+      "Sum 41",
+      "Reel Big Fish",
+      "Wilt"
+    ],
+    "city": "Manchester",
+    "description": "First ever gig.",
+    "end": "2002-03-16",
+    "eventName": "",
+    "photos": [
+      "Archive/2002/03 March/2002-03-16 Sum 41/photo-1.jpg"
+    ],
+    "price": 15,
+    "start": "2002-03-16",
+    "ticket": "Archive/2002/03 March/2002-03-16 Sum 41/ticket.jpg",
+    "venue": "Apollo",
+    "id": "gmx3tpfdzzd73"
+  }
+]
