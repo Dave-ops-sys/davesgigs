@@ -25,7 +25,8 @@ header .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
 .most .mb{font:400 clamp(30px,6vw,46px)/1.05 var(--head);background:none;border:0;padding:0;cursor:pointer;text-align:left}
 .most .mb:hover{color:var(--accent);text-decoration:underline}
 .most .mc{color:var(--accent);font-weight:700;font-size:20px}
-#add{margin-left:auto;align-self:center}
+#bulkBtn{margin-left:auto;align-self:center}
+#add{margin-left:8px;align-self:center}
 .count{display:flex;align-items:baseline;gap:14px;margin:0}
 .count b{font:400 clamp(80px,16vw,140px)/.9 var(--head);font-variant-numeric:tabular-nums}
 .count span{font:500 22px var(--body);color:var(--muted)}
@@ -134,7 +135,7 @@ textarea{min-height:84px;resize:vertical}
 .panel h3{margin:0 0 4px;font:400 30px/1.1 var(--head)}
 .panel .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
 .rank{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.rank li{display:grid;grid-template-columns:24px minmax(0,1fr) 40px;gap:10px;align-items:center}
+.rank li{display:grid;grid-template-columns:24px minmax(0,1fr) 52px;gap:10px;align-items:center}
 .rank .rk{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 .rank .nm{min-width:0}
 .rank .nm button,.rank .nm .t{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:16px;background:none;border:0;padding:0;text-align:left}
@@ -152,6 +153,25 @@ textarea{min-height:84px;resize:vertical}
 .col .l{color:var(--muted);margin-top:6px}
 
 .pv .btn{display:block;margin-top:6px}
+#importBanner:not(:empty){margin-top:20px}
+.bbtns{display:flex;gap:8px}
+#importDlg{max-width:900px}
+.seg{display:flex;gap:6px}
+.seg button{border:1.5px solid var(--ink);background:#fff;border-radius:999px;padding:7px 16px;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--ink);color:#fff}
+.tpl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+.drop{position:relative;display:block;border:2px dashed var(--muted);border-radius:12px;padding:24px;text-align:center;cursor:pointer;font-weight:600;font-size:16px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.drop.over{border-color:var(--accent);background:var(--card)}
+#bulkText{font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.tblw{max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.tbl{border-collapse:collapse;width:100%;font-size:14px}
+.tbl th,.tbl td{padding:6px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th{position:sticky;top:0;background:var(--card)}
+.tbl .good{color:var(--accent);font-weight:600}
+.tbl .bad{color:var(--danger)}
 .rhint{color:var(--muted);font-size:13px;margin:6px 0 0}
 #redact{max-width:920px}
 .rwrap{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;max-height:62vh;overflow:auto;text-align:center}
@@ -176,7 +196,7 @@ textarea{min-height:84px;resize:vertical}
     <div class="tiles" id="heroTiles" aria-live="polite"></div>
     <div class="most" id="mostBand" hidden></div>
   </header>
-  <nav class="tabs" aria-label="Sections"><button data-tab="gigs">Gigs</button><button data-tab="stats">Stats</button><button class="btn primary" id="add" hidden>Add gig</button></nav>
+  <nav class="tabs" aria-label="Sections"><button data-tab="gigs">Gigs</button><button data-tab="stats">Stats</button><button class="btn" id="bulkBtn" hidden>Bulk import</button><button class="btn primary" id="add" hidden>Add gig</button></nav>
   <div id="notice"></div>
   <div id="gigsView">
   <div class="bar">
@@ -186,6 +206,7 @@ textarea{min-height:84px;resize:vertical}
     <button class="btn small" id="expandAll">Expand all</button>
     <button class="btn small" id="collapseAll">Collapse all</button>
   </div>
+  <div id="importBanner"></div>
   <div id="filterBanner"></div>
   <main id="list"></main>
   </div>
@@ -195,6 +216,30 @@ textarea{min-height:84px;resize:vertical}
     <button class="btn small" id="export" hidden>Export for GitHub</button>
   </footer>
 </div>
+
+<dialog id="importDlg" aria-label="Bulk import gigs">
+  <div class="form">
+    <h3>Bulk import gigs</h3>
+    <div class="seg"><button type="button" class="on" data-mode="files">From ticket files</button><button type="button" data-mode="text">Paste a list</button></div>
+    <div id="bulkFilesWrap">
+      <p class="rhint" style="margin:0">Name each ticket image in this pattern, then choose all of them at once. Each image becomes the gig’s ticket.</p>
+      <div class="tpl"><code id="tplText">YYYY-MM-DD - Headliner, Support, Support - Venue - City - Price - ticketname.jpg</code><button type="button" class="btn small" id="tplCopy">Copy</button></div>
+      <p class="rhint" style="margin:0">Example: <code>2010-08-15 - InMe, Press To Meco, The Sword - Academy 2 - Manchester - 20 - ticket.jpg</code><br>The first act is the headliner and the rest are support. Price is a number. Keep a space either side of each hyphen. For a multi-day event write the date as <code>2010-08-15 to 2010-08-17</code>.</p>
+      <label class="drop" id="bulkDrop"><input type="file" id="bulkFileInput" accept="image/*,.heic,.heif" multiple>Choose ticket images, or drop them here</label>
+      <label class="check"><input type="checkbox" id="bulkTidy" checked> Tidy capitalisation (names written all in lower case become Title Case)</label>
+    </div>
+    <div id="bulkTextWrap" hidden>
+      <p class="rhint" style="margin:0">One gig per line: <b>date, band, support band, venue, city, price</b>. Leave the support band empty if unknown, and separate several support bands with a semicolon. For a multi-day event use a date like <b>2024-06-14 to 2024-06-16</b>. Tickets and photos can be added afterwards by editing each gig.</p>
+      <textarea id="bulkText" rows="8" spellcheck="false" placeholder="2002-03-16, Sum 41, Reel Big Fish; Wilt, Apollo, Manchester, 15
+2002-09-12, Korn, Puddle Of Mudd, MEN Arena, Manchester, 27.45"></textarea>
+    </div>
+    <div id="bulkPreview"></div>
+    <div class="formactions">
+      <button class="btn" id="bulkCancel" type="button">Cancel</button>
+      <button class="btn primary" id="bulkGo" type="button" disabled>Import</button>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="redact" aria-label="Hide personal details">
   <div class="form">
@@ -278,17 +323,58 @@ function notice(msg,ms){
   $('notice').innerHTML=msg?`<div class="notice">${esc(msg)}</div>`:'';
   if(msg&&ms) setTimeout(()=>{$('notice').innerHTML='';},ms);
 }
-function shrink(file,max,q=.82){
-  return new Promise((res,rej)=>{
-    const fr=new FileReader();
-    fr.onerror=()=>rej(fr.error);
-    fr.onload=()=>{const img=new Image();img.onerror=()=>rej(new Error('Not an image'));
-      img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height));
-        const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
-        c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q));};
-      img.src=fr.result;};
-    fr.readAsDataURL(file);
+let heicLib=null;
+function loadHeic(){
+  if(heicLib) return heicLib;
+  heicLib=new Promise((res,rej)=>{
+    if(window.heic2any) return res(window.heic2any);
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+    s.onload=()=>window.heic2any?res(window.heic2any):rej(new Error('converter missing'));
+    s.onerror=()=>{heicLib=null;rej(new Error('could not load the HEIC converter'));};
+    document.head.appendChild(s);
   });
+  return heicLib;
+}
+const isHeic=f=>/heic|heif/i.test(f.type)||/\.(heic|heif)$/i.test(f.name);
+const loadImg=u=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('would not decode'));i.src=u;});
+const readUrl=f=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(new Error('could not be read'));fr.readAsDataURL(f);});
+async function decodeFile(file){
+  const why=[];
+  const routes=[
+    ['bitmap',async f=>{if(!window.createImageBitmap) throw new Error('not supported');return await createImageBitmap(f);}],
+    ['blob',async f=>{const u=URL.createObjectURL(f);try{return await loadImg(u);}finally{URL.revokeObjectURL(u);}}],
+    ['data',async f=>await loadImg(await readUrl(f))]
+  ];
+  const attempt=async f=>{
+    for(const [n,fn] of routes){try{return await fn(f);}catch(e){why.push(n+': '+(e&&e.message||e));}}
+    return null;
+  };
+  let im=await attempt(file);
+  if(!im&&isHeic(file)){
+    try{
+      const conv=await (await loadHeic())({blob:file,toType:'image/jpeg',quality:.9});
+      im=await attempt(Array.isArray(conv)?conv[0]:conv);
+    }catch(e){why.push('heic: '+(e&&e.message||e));}
+  }
+  if(!im){const err=new Error(why.join('; '));throw err;}
+  return im;
+}
+async function shrink(file,max,q=.82){
+  const im=await decodeFile(file);
+  const w=im.naturalWidth||im.width, h=im.naturalHeight||im.height;
+  if(!w||!h) throw new Error('image has no size');
+  const k=Math.min(1,max/Math.max(w,h));
+  const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+  const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height);
+  if(im.close) im.close();
+  const out=c.toDataURL('image/jpeg',q);
+  if(out.length<100) throw new Error('could not encode the resized image');
+  return out;
+}
+function readMsg(f,err){
+  const mb=(f.size/1048576).toFixed(1);
+  return `Couldn’t read “${f.name}” (${f.type||'unknown type'}, ${mb} MB). ${isHeic(f)?'HEIC photos need a converter that could not run here; Safari or a JPEG export will work. ':''}Details: ${err&&err.message||'unknown'}.`;
 }
 function dataBlob(d){
   const bin=atob(d.split(',')[1]), u=new Uint8Array(bin.length);
@@ -302,7 +388,7 @@ async function uploadImg(d){
 
 /* ---------- render ---------- */
 let collapsed=new Set(), yearSel='', bandKey=null, bandName='';
-let view=location.hash==='#stats'?'stats':'gigs', period='';
+let view=location.hash==='#stats'?'stats':'gigs', period='', bandQuery='', statsBands=new Map();
 const bKey=b=>b.trim().toLowerCase();
 const bandCount=k=>gigs.filter(g=>g.bands.some(b=>bKey(b)===k)).length;
 const mon=d=>d.toLocaleDateString('en-GB',{month:'short'});
@@ -323,7 +409,7 @@ function subOf(g){
   return parts.join(' · ');
 }
 function chrome(){
-  $('add').hidden=!canEdit;
+  $('add').hidden=!canEdit; $('bulkBtn').hidden=!canEdit;
   $('export').hidden=!(canEdit&&downloads);
   $('status').textContent=IN_CLAUDE?(canEdit?'Gigs are saved in Claude.':'Viewing only.'):'';
 }
@@ -332,6 +418,7 @@ function render(){
   $('gigsView').hidden=view!=='gigs'; $('statsView').hidden=view!=='stats';
   document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===view)));
   if(view==='stats'){renderStats();return;}
+  $('importBanner').innerHTML=importBanner();
   const days=gigs.reduce((n,g)=>n+dayCount(g),0);
   const allBands=new Map(), allCities=new Set();
   for(const g of gigs){
@@ -350,7 +437,7 @@ function render(){
   const shown=gigs.filter(g=>(!yearSel||g.start.startsWith(yearSel))
       &&(!bandKey||g.bands.some(b=>bKey(b)===bandKey))
       &&(!q||[g.eventName,g.venue,g.city,g.description,...g.bands].join(' ').toLowerCase().includes(q)))
-    .sort((a,b)=>b.start.localeCompare(a.start));
+    .sort((a,b)=>b.start.slice(0,4).localeCompare(a.start.slice(0,4))||a.start.localeCompare(b.start));
   const n=bandKey?bandCount(bandKey):0;
   $('filterBanner').innerHTML=bandKey?`<div class="fbanner"><span>Every gig with <b>${esc(bandName)}</b>: seen ${n} time${n===1?'':'s'}</span><button class="btn small" data-clear>Show all gigs</button></div>`:'';
   const list=$('list');
@@ -389,11 +476,18 @@ const topN=(map,n)=>[...map.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(
 function rankHtml(items,isBand){
   if(!items.length) return '<div class="sub">Nothing to show yet.</div>';
   const max=items[0].n;
-  return `<ol class="rank">${items.map((e,i)=>`<li><span class="rk">${i+1}</span><div class="nm">${isBand?`<button data-band="${esc(e.name)}" title="See every gig with ${esc(e.name)}">${esc(e.name)}</button>`:`<span class="t">${esc(e.name)}</span>`}<div class="track"><i style="width:${Math.max(4,Math.round(e.n/max*100))}%"></i></div></div><span class="ct">${e.n}</span></li>`).join('')}</ol>`;
+  return `<ol class="rank">${items.map((e,i)=>`<li><span class="rk">${i+1}</span><div class="nm">${isBand?`<button data-band="${esc(e.name)}" title="See every gig with ${esc(e.name)}">${esc(e.name)}</button>`:`<span class="t">${esc(e.name)}</span>`}<div class="track"><i style="width:${Math.max(4,Math.round(e.n/max*100))}%"></i></div></div><span class="ct">${e.n}${isBand?'×':''}</span></li>`).join('')}</ol>`;
 }
 function colChart(items,hi){
   const max=Math.max(1,...items.map(x=>x.v));
   return `<div class="cols">${items.map((x,i)=>`<div class="col${hi.includes(i)?' hi':''}" title="${esc(x.t)}: ${x.v}"><div class="bw"><i style="height:${x.v?Math.max(2,x.v/max*100):0}%">${x.v?`<span class="v">${x.v}</span>`:''}</i></div><span class="l">${esc(x.l)}</span></div>`).join('')}</div>`;
+}
+function bandListHtml(){
+  const q=bandQuery.trim().toLowerCase();
+  if(!q) return rankHtml(topN(statsBands,10),true);
+  const hits=[...statsBands.values()].filter(e=>e.name.toLowerCase().includes(q)).sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name));
+  if(!hits.length) return `<div class="sub">No band matching “${esc(bandQuery.trim())}” in ${period||'your log'}.</div>`;
+  return `<div class="sub">${hits.length} match${hits.length===1?'':'es'}, times seen</div>`+rankHtml(hits.slice(0,50),true);
 }
 function renderStats(){
   const years=[...new Set(gigs.map(g=>g.start.slice(0,4)))].sort().reverse();
@@ -401,6 +495,7 @@ function renderStats(){
   const set=gigs.filter(g=>!period||g.start.startsWith(period));
   const bands=new Map(), venues=new Map(), cities=new Map(), perYear=new Map(), perMonth=new Array(12).fill(0);
   let days=0, multi=0;
+  statsBands=bands;
   for(const g of set){
     const n=dayCount(g); days+=n; if(n>1) multi++;
     for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))) bump(bands,bKey(b),b,1);
@@ -421,7 +516,7 @@ function renderStats(){
       <select id="periodSel" aria-label="Stats period"><option value="">All time</option>${years.map(y=>`<option${y===period?' selected':''}>${y}</option>`).join('')}</select></div>
     <div class="tiles">${tile(days,'gigs')}${tile(set.length,'events')}${tile(bands.size,'bands seen')}${tile(venues.size,'venues')}${tile(cities.size,'cities')}${tile(multi,'multi-day events')}</div>
     <div class="panels">
-      <div class="panel"><h3>Most seen bands</h3><div class="sub">Gigs with this band on the bill. Select one to see them all.</div>${rankHtml(topN(bands,10),true)}</div>
+      <div class="panel"><h3>Most seen bands</h3><div class="sub">Gigs with this band on the bill. Select one to see them all.</div><input class="search" id="bandFind" type="search" placeholder="Type a band to see how often you’ve seen them" aria-label="Find a band" value="${esc(bandQuery)}" style="width:100%;margin-bottom:12px"><div id="bandList">${bandListHtml()}</div></div>
       <div class="panel"><h3>Top venues</h3><div class="sub">Gigs at each venue</div>${rankHtml(topN(venues,10),false)}</div>
       <div class="panel"><h3>Top cities</h3><div class="sub">Gigs in each city</div>${rankHtml(topN(cities,10),false)}</div>
       <div class="panel wide"><h3>Gigs per year</h3><div class="sub">All years${period?`, with ${period} highlighted`:''}</div>${colChart(yItems,yItems.map((x,i)=>x.t===period?i:-1).filter(i=>i>=0))}</div>
@@ -438,6 +533,7 @@ $('statsView').addEventListener('click',e=>{
   bandName=b.dataset.band; bandKey=bKey(bandName); yearSel=''; $('search').value='';
   go('gigs'); window.scrollTo(0,0);
 });
+$('statsView').addEventListener('input',e=>{if(e.target.id==='bandFind'){bandQuery=e.target.value;$('bandList').innerHTML=bandListHtml();}});
 $('statsView').addEventListener('change',e=>{if(e.target.id==='periodSel'){period=e.target.value;render();}});
 document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t) go(t.dataset.tab);});
 function route(){view=location.hash==='#stats'?'stats':'gigs';render();}
@@ -510,11 +606,15 @@ $('cancel').onclick=()=>$('dlg').close();
 $('multi').onchange=()=>{$('endWrap').hidden=!$('multi').checked};
 $('ticketFile').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
-  try{draft.ticket=await shrink(f,1200);previews();}catch(x){$('err').textContent='That file could not be read as an image.';}
+  $('err').textContent='Reading image…';
+  try{draft.ticket=await shrink(f,1200);$('err').textContent='';previews();}
+  catch(x){$('err').textContent=readMsg(f,x);}
 };
 $('photoFile').onchange=async e=>{
-  try{for(const f of e.target.files) draft.photos.push(await shrink(f,1600));previews();}
-  catch(x){$('err').textContent='One of those files could not be read as an image.';}
+  const files=[...e.target.files], bad=[];
+  $('err').textContent='Reading images…';
+  for(const f of files){try{draft.photos.push(await shrink(f,1600));}catch(x){bad.push(readMsg(f,x));}}
+  previews(); $('err').textContent=bad.join(' ');
   e.target.value='';
 };
 $('dlg').addEventListener('click',e=>{
@@ -600,6 +700,177 @@ $('rApply').onclick=()=>{
   $('redact').close();
 };
 
+/* ---------- bulk import (with undo) ---------- */
+let bulkRows=[], bulkMode='files', bulkFiles=[];
+function splitRow(line,sep){
+  const out=[]; let cur='', q=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(q){ if(c==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"'&&cur.trim()===''){q=true;cur='';}
+    else if(c===sep){out.push(cur.trim());cur='';}
+    else cur+=c;
+  }
+  out.push(cur.trim()); return out;
+}
+const validDate=s=>{const [y,m,d]=s.split('-').map(Number);const t=new Date(Date.UTC(y,m-1,d));return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;};
+const isPriceText=s=>s===''||/^£?\s*\d+(\.\d{1,2})?$/.test(s);
+function parseBulk(text){
+  const rows=[], seen=new Set(gigs.map(g=>g.start+'|'+bKey(g.bands[0]||'')));
+  text.split(/\r?\n/).forEach((raw,i)=>{
+    const line=raw.trim(); if(!line||line.startsWith('#')||/^date\s*[,\t]/i.test(line)) return;
+    const f=splitRow(line,line.includes('\t')?'\t':',');
+    const fail=(err,skip)=>rows.push({n:i+1,ok:false,skip:!!skip,err,date:f[0]||'',band:f[1]||'',support:'',venue:'',city:'',price:''});
+    let date,band,support='',venue='',city='',price='';
+    if(f.length>=7) return fail('Too many columns. Put quotes around any value that contains a comma.');
+    if(f.length===6) [date,band,support,venue,city,price]=f;
+    else if(f.length===5){ if(isPriceText(f[4])) [date,band,venue,city,price]=f; else [date,band,support,venue,city]=f; }
+    else if(f.length===4) [date,band,venue,city]=f;
+    else return fail('Needs at least a date, band, venue and city.');
+    const m=date.match(/^(\d{4}-\d{2}-\d{2})(?:\s*(?:to|\/|–)\s*(\d{4}-\d{2}-\d{2}))?$/i);
+    if(!m||!validDate(m[1])||(m[2]&&!validDate(m[2]))) return fail('Date must be YYYY-MM-DD.');
+    const start=m[1], end=m[2]||m[1];
+    if(end<start) return fail('The end date is before the start date.');
+    if(!band.trim()) return fail('Missing band name.');
+    price=price.trim(); if(!isPriceText(price)) return fail('Price should be a number.');
+    const bands=[band.trim(),...support.split(';').map(s=>s.trim()).filter(Boolean)];
+    const key=start+'|'+bKey(bands[0]);
+    if(seen.has(key)) return fail('Already in your log, skipped.',true);
+    seen.add(key);
+    rows.push({n:i+1,ok:true,date:end!==start?`${start} to ${end}`:start,band:bands[0],support:bands.slice(1).join(', '),venue:venue.trim(),city:city.trim(),price:price===''?'':price.replace('£','').trim(),
+      gig:{eventName:'',bands,start,end,venue:venue.trim(),city:city.trim(),price:price===''?null:Number(price.replace('£','').trim()),description:'',ticket:null,photos:[]}});
+  });
+  return rows;
+}
+function renderBulk(){
+  bulkRows=bulkMode==='files'?parseFiles():parseBulk($('bulkText').value);
+  const ok=bulkRows.filter(r=>r.ok).length, bad=bulkRows.length-ok;
+  $('bulkGo').disabled=!ok; $('bulkGo').textContent=ok?`Import ${ok} gig${ok===1?'':'s'}`:'Import';
+  if(!bulkRows.length){$('bulkPreview').innerHTML='';return;}
+  $('bulkPreview').innerHTML=`<p class="rhint" style="margin:0 0 8px"><b>${ok}</b> ready to import${bad?`, <b>${bad}</b> will be skipped`:''}.</p>
+    <div class="tblw"><table class="tbl"><thead><tr><th>${bulkMode==='files'?'File':'Line'}</th><th>Date</th><th>Band</th><th>Support</th><th>Venue</th><th>City</th><th>Price</th><th>Status</th></tr></thead><tbody>
+    ${bulkRows.slice(0,100).map(r=>`<tr><td>${bulkMode==='files'?esc(r.file):r.n}</td><td>${esc(r.date)}</td><td>${esc(r.band)}</td><td>${esc(r.support)}</td><td>${esc(r.venue)}</td><td>${esc(r.city)}</td><td>${r.price===''?'':esc('£'+r.price)}</td><td class="${r.ok?'good':'bad'}">${r.ok?'Ready':esc(r.err)}</td></tr>`).join('')}
+    </tbody></table></div>${bulkRows.length>100?`<p class="rhint">Showing the first 100 of ${bulkRows.length} lines.</p>`:''}`;
+}
+function setMode(m){
+  bulkMode=m; $('bulkFilesWrap').hidden=m!=='files'; $('bulkTextWrap').hidden=m!=='text';
+  document.querySelectorAll('#importDlg [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  renderBulk();
+}
+$('bulkBtn').onclick=()=>{bulkFiles=[];$('bulkFileInput').value='';$('bulkText').value='';setMode('files');$('importDlg').showModal();};
+document.querySelectorAll('#importDlg [data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+$('bulkText').addEventListener('input',renderBulk);
+$('bulkCancel').onclick=()=>$('importDlg').close();
+$('bulkGo').onclick=async()=>{
+  if(bulkMode==='files') return importFiles();
+  const rows=bulkRows.filter(r=>r.ok); if(!rows.length||!db) return;
+  const at=Date.now(), batch='b'+at.toString(36);
+  $('bulkGo').disabled=true; $('bulkCancel').disabled=true;
+  let done=0;
+  try{
+    for(let i=0;i<rows.length;i+=10){
+      await Promise.all(rows.slice(i,i+10).map((r,j)=>db.collection('gigs').doc('g'+at.toString(36)+(i+j).toString(36)+Math.random().toString(36).slice(2,5)).set({...r.gig,batch,batchAt:at})));
+      done=Math.min(rows.length,i+10); $('bulkGo').textContent=`Importing ${done} of ${rows.length}…`;
+    }
+    $('importDlg').close(); notice(`Imported ${rows.length} gig${rows.length===1?'':'s'}. You can undo this from the banner on the Gigs tab.`,12000);
+  }catch(x){
+    $('bulkPreview').insertAdjacentHTML('afterbegin',`<p class="err">Stopped after ${done} gigs: ${esc(x.message||'something went wrong')}. Use Undo import on the Gigs tab to remove what was added.</p>`);
+  }
+  $('bulkCancel').disabled=false; renderBulk();
+};
+function importBanner(){
+  if(!canEdit) return '';
+  const groups=new Map();
+  for(const g of gigs) if(g.batch){const e=groups.get(g.batch)||{at:g.batchAt||0,n:0};e.n++;groups.set(g.batch,e);}
+  if(!groups.size) return '';
+  const [id,e]=[...groups.entries()].sort((a,b)=>b[1].at-a[1].at)[0];
+  const when=e.at?new Date(e.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  return `<div class="fbanner"><span>Last bulk import${when?` (${when})`:''}: <b>${e.n}</b> gig${e.n===1?'':'s'} added.</span><span class="bbtns"><button class="btn small danger" data-undo="${esc(id)}">Undo import</button><button class="btn small" data-keep="${esc(id)}">Keep these</button></span></div>`;
+}
+$('importBanner').addEventListener('click',async e=>{
+  const u=e.target.closest('[data-undo]'), k=e.target.closest('[data-keep]'); if(!u&&!k) return;
+  const id=(u||k).dataset[u?'undo':'keep'], items=gigs.filter(g=>g.batch===id);
+  if(u&&!confirm(`Remove the ${items.length} gig${items.length===1?'':'s'} from this import? Any you have edited since are kept.`)) return;
+  try{
+    for(const g of items){
+      if(u){await db.collection('gigs').doc(g.id).delete(); for(const a of [g.ticket,...g.photos]) if(a&&assets){try{await assets.delete(a);}catch(_){}}}
+      else {const {id:_i,batch:_b,batchAt:_a,...rest}=g; await db.collection('gigs').doc(g.id).set(rest);}
+    }
+    notice(u?'Import undone.':'Import kept.',6000);
+  }catch(x){notice(x.message||'That did not work.');}
+});
+
+/* ---------- bulk import from ticket file names ---------- */
+const IMG_EXT=/\.(jpe?g|png|heic|heif|webp|gif|tiff?|bmp)$/i;
+const tidyCase=s=>/\p{Lu}/u.test(s)?s:s.replace(/(^|[\s(])(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase());
+function parseFiles(){
+  const rows=[], seen=new Set(gigs.map(g=>g.start+'|'+bKey(g.bands[0]||''))), tid=$('bulkTidy').checked;
+  const tc=s=>tid?tidyCase(s):s;
+  for(const file of bulkFiles){
+    const fail=(err,skip)=>rows.push({file:file.name,fileObj:file,ok:false,skip:!!skip,err,date:'',band:'',support:'',venue:'',city:'',price:''});
+    const parts=file.name.replace(IMG_EXT,'').split(' - ').map(s=>s.trim());
+    const n=parts.length;
+    if(n<5){fail('Name should be: date - acts - venue - city - price - ticketname');continue;}
+    let acts,venue,city,price;
+    if(n===5) [,acts,venue,city,price]=parts;
+    else {price=parts[n-2];city=parts[n-3];venue=parts[n-4];acts=parts.slice(1,n-4).join(' - ');}
+    const m=parts[0].match(/^(\d{4}-\d{2}-\d{2})(?:\s+to\s+(\d{4}-\d{2}-\d{2}))?$/i);
+    if(!m||!validDate(m[1])||(m[2]&&!validDate(m[2]))){fail('Date at the start must be YYYY-MM-DD.');continue;}
+    const start=m[1], end=m[2]||m[1];
+    if(end<start){fail('The end date is before the start date.');continue;}
+    const bands=acts.split(',').map(s=>tc(s.trim())).filter(Boolean);
+    if(!bands.length){fail('No acts found between the date and the venue.');continue;}
+    price=price.replace('£','').trim();
+    if(!isPriceText(price)){fail('Price should be a number.');continue;}
+    const key=start+'|'+bKey(bands[0]);
+    if(seen.has(key)){fail('A gig on this date with this headliner already exists, skipped.',true);continue;}
+    seen.add(key);
+    rows.push({file:file.name,fileObj:file,ok:true,date:end!==start?`${start} to ${end}`:start,band:bands[0],support:bands.slice(1).join(', '),venue:tc(venue.trim()),city:tc(city.trim()),price,
+      gig:{eventName:'',bands,start,end,venue:tc(venue.trim()),city:tc(city.trim()),price:price===''?null:Number(price),description:'',ticket:null,photos:[]}});
+  }
+  return rows;
+}
+const takeFiles=list=>{bulkFiles=[...list].filter(f=>(f.type||'').startsWith('image/')||IMG_EXT.test(f.name));renderBulk();};
+$('bulkFileInput').addEventListener('change',e=>takeFiles(e.target.files));
+$('bulkTidy').addEventListener('change',renderBulk);
+{
+  const dz=$('bulkDrop');
+  ['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over');}));
+  ['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over');}));
+  dz.addEventListener('drop',e=>takeFiles(e.dataTransfer.files));
+}
+$('tplCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('tplText').textContent);$('tplCopy').textContent='Copied';setTimeout(()=>{$('tplCopy').textContent='Copy';},1500);}
+  catch(e){$('tplCopy').textContent='Select the text to copy it';}
+};
+async function importFiles(){
+  const rows=bulkRows.filter(r=>r.ok); if(!rows.length||!db) return;
+  if(!assets){$('bulkPreview').insertAdjacentHTML('afterbegin','<p class="err">Image uploads are not available here. Open the page from your own Claude account.</p>');return;}
+  const at=Date.now(), batch='b'+at.toString(36);
+  $('bulkGo').disabled=true; $('bulkCancel').disabled=true; $('bulkFileInput').disabled=true;
+  const failedFiles=[], notes=[]; let done=0;
+  for(const [i,r] of rows.entries()){
+    $('bulkGo').textContent=`Importing ${i+1} of ${rows.length}…`;
+    let id=null;
+    try{
+      id=await uploadImg(await shrink(r.fileObj,1200));
+      await db.collection('gigs').doc('g'+at.toString(36)+i.toString(36)+Math.random().toString(36).slice(2,5)).set({...r.gig,ticket:id,batch,batchAt:at});
+      done++;
+    }catch(x){
+      if(id){try{await assets.delete(id);}catch(_){}}
+      failedFiles.push(r.fileObj); notes.push(readMsg(r.fileObj,x));
+    }
+  }
+  $('bulkCancel').disabled=false; $('bulkFileInput').disabled=false;
+  if(!failedFiles.length){
+    $('importDlg').close(); bulkFiles=[];
+    notice(`Imported ${done} gig${done===1?'':'s'} with tickets. You can undo this from the banner on the Gigs tab.`,12000);
+    return;
+  }
+  bulkFiles=failedFiles; renderBulk();
+  $('bulkPreview').insertAdjacentHTML('afterbegin',`<p class="err">${done} imported. ${failedFiles.length} could not be imported and are listed below so you can try again. ${notes.map(esc).join(' ')}</p>`);
+}
+
 /* ---------- export for GitHub: a zip with year/month folders for each gig, plus data/gigs.json ---------- */
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const BAD='/:*?<>|'+String.fromCharCode(34,92);
@@ -635,7 +906,7 @@ $('export').onclick=async()=>{
       let dir=`Archive/${g.start.slice(0,4)}/${String(mi+1).padStart(2,'0')} ${MONTHS[mi]}/${g.start} ${cleanName(titleOf(g))||'Gig'}`;
       if(usedDirs.has(dir)) dir+=` (${g.id.slice(-4)})`;
       usedDirs.add(dir);
-      const o={...g};
+      const o={...g}; delete o.batch; delete o.batchAt;
       if(g.ticket){o.ticket=`${dir}/ticket.jpg`;imgs.push({name:o.ticket,ref:g.ticket});}
       o.photos=g.photos.map((p,i)=>{const n=`${dir}/photo-${i+1}.jpg`;imgs.push({name:n,ref:p});return n;});
       return o;
