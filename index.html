@@ -166,7 +166,7 @@ textarea{min-height:84px;resize:vertical}
 .art ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
 .gl{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--accent);font-weight:600;font-size:15px}
 .gl:hover{text-decoration:underline}
-#artistJump{position:sticky;top:0;z-index:5;background:var(--bg)}
+#artistJump,#festJump{position:sticky;top:0;z-index:5;background:var(--bg)}
 .ahead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:6px}
 .ahead h2{margin:0;font:400 clamp(36px,7vw,56px)/1.05 var(--head)}
 .asub{color:var(--muted);font-size:15px;margin:6px 0 0;max-width:62ch}
@@ -218,7 +218,7 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
     <div class="tiles" id="heroTiles" aria-live="polite"></div>
     <div class="most" id="mostBand" hidden></div>
   </header>
-  <nav class="tabs" aria-label="Sections"><button data-tab="gigs">Gigs</button><button data-tab="stats">Stats</button><button data-tab="artists">Artist A-Z</button><button class="btn" id="bulkBtn" hidden>Bulk import</button><button class="btn primary" id="add" hidden>Add gig</button></nav>
+  <nav class="tabs" aria-label="Sections"><button data-tab="gigs">Gigs</button><button data-tab="stats">Stats</button><button data-tab="artists">Artist A-Z</button><button data-tab="festivals">Festivals</button><button class="btn" id="bulkBtn" hidden>Bulk import</button><button class="btn primary" id="add" hidden>Add gig</button></nav>
   <div id="notice"></div>
   <div id="gigsView">
   <div class="bar">
@@ -227,6 +227,7 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
     <div class="grow"></div>
     <button class="btn small" id="expandAll">Expand all</button>
     <button class="btn small" id="collapseAll">Collapse all</button>
+    <button class="btn small" id="csvBtn">Export CSV</button>
   </div>
   <div id="importBanner"></div>
   <div id="filterBanner"></div>
@@ -234,6 +235,7 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
   </div>
   <section id="statsView" hidden></section>
   <section id="artistsView" hidden></section>
+  <section id="festivalsView" hidden></section>
   <footer>
     <span id="status"></span>
     <button class="btn small" id="export" hidden>Export for GitHub</button>
@@ -252,7 +254,7 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
       <label class="check"><input type="checkbox" id="bulkTidy" checked> Tidy capitalisation (names written all in lower case become Title Case)</label>
     </div>
     <div id="bulkTextWrap" hidden>
-      <p class="rhint" style="margin:0">One gig per line: <b>date, band, support band, venue, city, price</b>. Leave the support band empty if unknown, and separate several support bands with a semicolon. For a multi-day event use a date like <b>2024-06-14 to 2024-06-16</b>. Tickets and photos can be added afterwards by editing each gig.</p>
+      <p class="rhint" style="margin:0">One gig per line: <b>date, band, support band, venue, city, price</b>, and optionally a seventh column for the event name. Leave the support band empty if unknown, and separate several support bands with a semicolon. For a multi-day event use a date like <b>2024-06-14 to 2024-06-16</b>. Tickets and photos can be added afterwards by editing each gig.</p>
       <textarea id="bulkText" rows="8" spellcheck="false" placeholder="2002-03-16, Sum 41, Reel Big Fish; Wilt, Apollo, Manchester, 15
 2002-09-12, Korn, Puddle Of Mudd, MEN Arena, Manchester, 27.45"></textarea>
     </div>
@@ -409,8 +411,9 @@ async function uploadImg(d){
 }
 
 /* ---------- render ---------- */
-let collapsed=new Set(), yearSel='', bandKey=null, bandName='';
-let view=({'#stats':'stats','#artists':'artists'})[location.hash]||'gigs', period='', bandQuery='', statsBands=new Map();
+let collapsed=new Set(), yearSel='', bandKey=null, bandName='', eventKey=null, eventNm='';
+const VIEWS={'#stats':'stats','#artists':'artists','#festivals':'festivals'};
+let view=VIEWS[location.hash]||'gigs', period='', bandQuery='', statsBands=new Map();
 const bKey=b=>b.trim().toLowerCase();
 const bandCount=k=>gigs.filter(g=>g.bands.some(b=>bKey(b)===k)).length;
 const mon=d=>d.toLocaleDateString('en-GB',{month:'short'});
@@ -437,10 +440,11 @@ function chrome(){
 }
 function render(){
   chrome();
-  $('gigsView').hidden=view!=='gigs'; $('statsView').hidden=view!=='stats'; $('artistsView').hidden=view!=='artists';
+  $('gigsView').hidden=view!=='gigs'; $('statsView').hidden=view!=='stats'; $('artistsView').hidden=view!=='artists'; $('festivalsView').hidden=view!=='festivals';
   document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===view)));
   if(view==='stats'){renderStats();return;}
   if(view==='artists'){renderArtists();return;}
+  if(view==='festivals'){renderFestivals();return;}
   $('importBanner').innerHTML=importBanner();
   const days=gigs.reduce((n,g)=>n+dayCount(g),0);
   const allBands=new Map(), allCities=new Set();
@@ -459,10 +463,13 @@ function render(){
   const q=$('search').value.trim().toLowerCase();
   const shown=gigs.filter(g=>(!yearSel||g.start.startsWith(yearSel))
       &&(!bandKey||g.bands.some(b=>bKey(b)===bandKey))
+      &&(!eventKey||bKey(g.eventName||'')===eventKey)
       &&(!q||[g.eventName,g.venue,g.city,g.description,...g.bands].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>b.start.slice(0,4).localeCompare(a.start.slice(0,4))||a.start.localeCompare(b.start));
   const n=bandKey?bandCount(bandKey):0;
-  $('filterBanner').innerHTML=bandKey?`<div class="fbanner"><span>Showing gigs with <b>${esc(bandName)}</b> (seen ${n} time${n===1?'':'s'})</span><button class="btn small" data-clear>Clear filter ✕</button></div>`:'';
+  const ne=eventKey?gigs.filter(g=>bKey(g.eventName||'')===eventKey).length:0;
+  const what=bandKey&&eventKey?`Showing gigs with <b>${esc(bandName)}</b> at <b>${esc(eventNm)}</b>`:bandKey?`Showing gigs with <b>${esc(bandName)}</b> (seen ${n} time${n===1?'':'s'})`:`Showing gigs at <b>${esc(eventNm)}</b> (${ne} time${ne===1?'':'s'})`;
+  $('filterBanner').innerHTML=(bandKey||eventKey)?`<div class="fbanner"><span>${what}</span><button class="btn small" data-clear>Clear filter ✕</button></div>`:'';
   const list=$('list');
   if(!loaded){list.innerHTML='<div class="empty">Loading gigs…</div>';return;}
   if(!shown.length){
@@ -558,8 +565,8 @@ $('statsView').addEventListener('click',e=>{
 });
 $('statsView').addEventListener('input',e=>{if(e.target.id==='bandFind'){bandQuery=e.target.value;$('bandList').innerHTML=bandListHtml();}});
 $('statsView').addEventListener('change',e=>{if(e.target.id==='periodSel'){period=e.target.value;render();}});
-document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t){ if(t.dataset.tab==='gigs'){bandKey=null;bandName='';} go(t.dataset.tab); }});
-function route(){view=({'#stats':'stats','#artists':'artists'})[location.hash]||'gigs';render();}
+document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t){ if(t.dataset.tab==='gigs'){bandKey=null;bandName='';eventKey=null;eventNm='';} go(t.dataset.tab); }});
+function route(){view=VIEWS[location.hash]||'gigs';render();}
 function go(name){
   if(location.hash==='#'+name||(name==='gigs'&&!location.hash)){view=name;render();}
   else location.hash=name;
@@ -606,6 +613,46 @@ $('artistsView').addEventListener('click',e=>{
   if(l&&!l.disabled){const t=document.getElementById('L-'+l.dataset.letter); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:'smooth',block:'start'});}
 });
 
+/* ---------- festivals tab ---------- */
+let festList=[], festQuery='';
+function renderFestivals(){
+  const map=new Map();
+  for(const g of gigs){
+    const name=(g.eventName||'').trim(); if(!name) continue;
+    const e=map.get(bKey(name))||{name,n:0}; e.n++; map.set(bKey(name),e);
+  }
+  festList=[...map.values()].sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true}));
+  if(!festList.length){$('festivalsView').innerHTML=`<div class="empty"><b>No festivals or events yet</b>${loaded?'Gigs that have an event name, such as Download, appear here.':'Loading…'}</div>`;return;}
+  const had=document.activeElement&&document.activeElement.id==='festFind';
+  $('festivalsView').innerHTML=`<div class="ahead"><div><h2>Every festival and event, A-Z · <span id="festTotal"></span></h2><p class="asub">Number of times you went in brackets. Tap an event to see those gigs. Sorted ignoring a leading “The”.</p></div><input class="search" id="festFind" type="search" placeholder="Find an event…" aria-label="Find an event" value="${esc(festQuery)}"></div><div id="festJump"></div><div id="festBody"></div>`;
+  fillFestivals();
+  if(had){const f=$('festFind'); f.focus(); if(f.setSelectionRange) f.setSelectionRange(f.value.length,f.value.length);}
+}
+function fillFestivals(){
+  const q=festQuery.trim().toLowerCase();
+  const list=q?festList.filter(e=>e.name.toLowerCase().includes(q)):festList;
+  $('festTotal').textContent=q?`${list.length} of ${festList.length}`:festList.length;
+  const letterOf=n=>{const c=sortName(n).charAt(0).toUpperCase();return /[A-Z]/.test(c)?c:'#';};
+  const groups=new Map();
+  for(const e of list){const L=letterOf(e.name); if(!groups.has(L)) groups.set(L,[]); groups.get(L).push(e);}
+  const letters=['#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+  $('festJump').innerHTML=`<div class="jump" role="navigation" aria-label="Jump to letter">${letters.map(L=>`<button data-letter="${L==='#'?'num':L}"${groups.has(L)?'':' disabled'}>${L}</button>`).join('')}</div>`;
+  if(!list.length){$('festBody').innerHTML=`<div class="empty"><b>No match</b>No event matching “${esc(festQuery.trim())}”.</div>`;return;}
+  let html='';
+  for(const L of letters){
+    const items=groups.get(L); if(!items) continue;
+    html+=`<section class="letter" id="F-${L==='#'?'num':L}"><h3 class="lh">${L}</h3><div class="blist">${items.map(e=>`<button class="bn" data-event="${esc(e.name)}" title="See every gig at ${esc(e.name)}"><span class="nm">${esc(e.name)}</span> <span class="bc">(${e.n})</span></button>`).join('')}</div></section>`;
+  }
+  $('festBody').innerHTML=html;
+}
+$('festivalsView').addEventListener('input',e=>{if(e.target.id==='festFind'){festQuery=e.target.value;fillFestivals();}});
+$('festivalsView').addEventListener('click',e=>{
+  const ev=e.target.closest('[data-event]');
+  if(ev){eventNm=ev.dataset.event;eventKey=bKey(eventNm);bandKey=null;bandName='';yearSel='';$('search').value='';go('gigs');window.scrollTo(0,0);return;}
+  const l=e.target.closest('[data-letter]');
+  if(l&&!l.disabled){const t=document.getElementById('F-'+l.dataset.letter); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:'smooth',block:'start'});}
+});
+
 function openTile(id){
   const g=gigs.find(x=>x.id===id); if(!g) return;
   const facts=[['Venue',g.venue],['City',g.city],['Price',g.price!=null&&g.price!==''?money(g.price):'']].filter(x=>x[1]);
@@ -641,7 +688,7 @@ $('list').addEventListener('click',e=>{
   if(yh){const y=yh.parentElement.dataset.year; collapsed.has(y)?collapsed.delete(y):collapsed.add(y); render(); return;}
   const card=e.target.closest('.card'); if(card) openTile(card.dataset.id);
 });
-$('filterBanner').addEventListener('click',e=>{if(e.target.closest('[data-clear]')){bandKey=null;bandName='';render();}});
+$('filterBanner').addEventListener('click',e=>{if(e.target.closest('[data-clear]')){bandKey=null;bandName='';eventKey=null;eventNm='';render();}});
 $('yearSel').onchange=e=>{yearSel=e.target.value;render();};
 $('expandAll').onclick=()=>{collapsed.clear();render();};
 $('collapseAll').onclick=()=>{gigs.forEach(g=>collapsed.add(g.start.slice(0,4)));render();};
@@ -784,9 +831,9 @@ function parseBulk(text){
     const line=raw.trim(); if(!line||line.startsWith('#')||/^date\s*[,\t]/i.test(line)) return;
     const f=splitRow(line,line.includes('\t')?'\t':',');
     const fail=(err,skip)=>rows.push({n:i+1,ok:false,skip:!!skip,err,date:f[0]||'',band:f[1]||'',support:'',venue:'',city:'',price:''});
-    let date,band,support='',venue='',city='',price='';
-    if(f.length>=7) return fail('Too many columns. Put quotes around any value that contains a comma.');
-    if(f.length===6) [date,band,support,venue,city,price]=f;
+    let date,band,support='',venue='',city='',price='',event='';
+    if(f.length>=10) return fail('Too many columns. Put quotes around any value that contains a comma.');
+    if(f.length>=6) [date,band,support,venue,city,price,event]=f;
     else if(f.length===5){ if(isPriceText(f[4])) [date,band,venue,city,price]=f; else [date,band,support,venue,city]=f; }
     else if(f.length===4) [date,band,venue,city]=f;
     else return fail('Needs at least a date, band, venue and city.');
@@ -801,7 +848,7 @@ function parseBulk(text){
     if(seen.has(key)) return fail('Already in your log, skipped.',true);
     seen.add(key);
     rows.push({n:i+1,ok:true,date:end!==start?`${start} to ${end}`:start,band:bands[0],support:bands.slice(1).join(', '),venue:venue.trim(),city:city.trim(),price:price===''?'':price.replace('£','').trim(),
-      gig:{eventName:'',bands,start,end,venue:venue.trim(),city:city.trim(),price:price===''?null:Number(price.replace('£','').trim()),description:'',ticket:null,photos:[]}});
+      gig:{eventName:(event||'').trim(),bands,start,end,venue:venue.trim(),city:city.trim(),price:price===''?null:Number(price.replace('£','').trim()),description:'',ticket:null,photos:[]}});
   });
   return rows;
 }
@@ -933,6 +980,36 @@ async function importFiles(){
   bulkFiles=failedFiles; renderBulk();
   $('bulkPreview').insertAdjacentHTML('afterbegin',`<p class="err">${done} imported. ${failedFiles.length} could not be imported and are listed below so you can try again. ${notes.map(esc).join(' ')}</p>`);
 }
+
+/* ---------- export the band list as CSV ---------- */
+const csvCell=v=>{const s=String(v??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+async function saveBlob(filename,blob){
+  if(downloads){await downloads.save({filename,data:blob});return;}
+  if(IN_CLAUDE) throw new Error('Downloads are not available here.');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('csvBtn').onclick=async()=>{
+  if(!gigs.length){notice('Nothing to export yet.',4000);return;}
+  const names=g=>[...new Set(g.bands.map(x=>x.trim()).filter(Boolean))];
+  const seen=new Map(), shown=new Map();
+  for(const g of gigs) for(const b of names(g)){seen.set(bKey(b),(seen.get(bKey(b))||0)+1); if(!shown.has(bKey(b))) shown.set(bKey(b),b);}
+  const lines=[];
+  for(const g of gigs){
+    const range=g.end&&g.end!==g.start?`${g.start} to ${g.end}`:g.start;
+    for(const b of names(g)){const nm=shown.get(bKey(b)); lines.push({name:nm,start:g.start,row:[nm,seen.get(bKey(b)),g.venue||'',range,g.city||'']});}
+  }
+  lines.sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true})||a.start.localeCompare(b.start));
+  const rows=[['Band','Times seen','Venue','Date','City'],...lines.map(l=>l.row)];
+  const text='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+  try{
+    await saveBlob('gig-log.csv',new Blob([text],{type:'text/csv;charset=utf-8'}));
+    notice(`Exported ${lines.length} band row${lines.length===1?'':'s'} to CSV.`,6000);
+  }catch(x){
+    if(x&&(x.message==='declined'||x.code==='declined')) return;
+    notice((x&&x.message)||'The export failed.');
+  }
+};
 
 /* ---------- export for GitHub: a zip with year/month folders for each gig, plus data/gigs.json ---------- */
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
