@@ -989,14 +989,35 @@ async function saveBlob(filename,blob){
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
+/* Days each band played at the multi-day events. Used only by the CSV export; the entries themselves are not changed. */
+const EVENT_DAYS={
+  '2005-06-10|download festival':{
+    '2005-06-10':['Feeder','Biffy Clyro','Wednesday 13','The Used','InMe','Fozzy','Lordi','Napalm Death','Raging Speedhorn'],
+    '2005-06-11':['Black Sabbath','Velvet Revolver','HIM','Bowling For Soup','Alter Bridge','A','Trivium','The Dwarves','Chimaira','Meshuggah'],
+    '2005-06-12':['System Of A Down','Slipknot','Slayer','Papa Roach','Killswitch Engage','Mudvayne','Society 1','Motorhead','As I Lay Dying','Eighties Matchbox B-Line Disaster']},
+  '2006-06-09|download festival':{
+    '2006-06-09':['Tool'],'2006-06-10':['Metallica'],'2006-06-11':['Guns N Roses']},
+  '2008-08-22|leeds festival':{
+    '2008-08-22':['Metallica','Tenacious D','Avenged Sevenfold','Feeder'],
+    '2008-08-23':['Rage Against The Machine','Queens Of The Stone Age','The Enemy','Biffy Clyro','Serj Tankian','Blood Red Shoes','Fighting With Wire','Goldfinger'],
+    '2008-08-24':['Editors','The Subways']}
+};
+function playDate(g,band){
+  const days=EVENT_DAYS[g.start+'|'+bKey(g.eventName||'')];
+  if(days) for(const [d,list] of Object.entries(days)) if(list.some(x=>bKey(x)===bKey(band))) return d;
+  return null;
+}
 $('csvBtn').onclick=async()=>{
   if(!gigs.length){notice('Nothing to export yet.',4000);return;}
   const range=g=>g.end&&g.end!==g.start?`${g.start} to ${g.end}`:g.start;
   const list=[...gigs].sort((a,b)=>a.start.localeCompare(b.start));
-  const rows=[['Year','Event','Band','Date','Location','Venue','Main support','Other support','Times seen'],
-    ...list.map(g=>{
-      const bs=g.bands.map(x=>x.trim()).filter(Boolean);
-      return [g.start.slice(0,4),g.eventName||'',bs[0]||'',range(g),g.city||'',g.venue||'',bs[1]||'',bs.slice(2).join('; '),1];
+  const rows=[['Year','Band','Date','Location','Venue','Main support','Other support','Times seen','Event'],
+    ...list.flatMap(g=>{
+      const bs=g.bands.map(x=>x.trim()).filter(Boolean), ev=(g.eventName||'').trim();
+      const when=range(g), where=[g.city||'',g.venue||''];
+      if(ev) return bs.map((b,i)=>({b,i,d:playDate(g,b)||when})).sort((x,y)=>x.d.localeCompare(y.d)||x.i-y.i)
+        .map(x=>[x.d.slice(0,4),x.b,x.d,...where,'','',1,ev]);
+      return [[g.start.slice(0,4),bs[0]||'',when,...where,bs[1]||'',bs.slice(2).join('; '),1,'']];
     })];
   const text='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
   try{
