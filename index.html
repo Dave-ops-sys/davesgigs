@@ -991,20 +991,17 @@ async function saveBlob(filename,blob){
 }
 $('csvBtn').onclick=async()=>{
   if(!gigs.length){notice('Nothing to export yet.',4000);return;}
-  const shown=new Map(), lines=[];
   const range=g=>g.end&&g.end!==g.start?`${g.start} to ${g.end}`:g.start;
-  for(const g of [...gigs].sort((a,b)=>a.start.localeCompare(b.start))){
-    for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))){
-      if(!shown.has(bKey(b))) shown.set(bKey(b),b);
-      lines.push({name:shown.get(bKey(b)),start:g.start,row:[shown.get(bKey(b)),1,g.venue||'',range(g),g.city||'']});
-    }
-  }
-  lines.sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true})||a.start.localeCompare(b.start));
-  const rows=[['Band','Times seen','Venue','Date','City'],...lines.map(l=>l.row)];
+  const list=[...gigs].sort((a,b)=>a.start.localeCompare(b.start));
+  const rows=[['Year','Event','Band','Date','Location','Venue','Main support','Other support','Times seen'],
+    ...list.map(g=>{
+      const bs=g.bands.map(x=>x.trim()).filter(Boolean);
+      return [g.start.slice(0,4),g.eventName||'',bs[0]||'',range(g),g.city||'',g.venue||'',bs[1]||'',bs.slice(2).join('; '),1];
+    })];
   const text='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
   try{
     await saveBlob('gig-log.csv',new Blob([text],{type:'text/csv;charset=utf-8'}));
-    notice(`Exported ${lines.length} row${lines.length===1?'':'s'} to CSV.`,6000);
+    notice(`Exported ${list.length} gig${list.length===1?'':'s'} to CSV.`,6000);
   }catch(x){
     if(x&&(x.message==='declined'||x.code==='declined')) return;
     notice((x&&x.message)||'The export failed.');
