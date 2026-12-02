@@ -991,20 +991,20 @@ async function saveBlob(filename,blob){
 }
 $('csvBtn').onclick=async()=>{
   if(!gigs.length){notice('Nothing to export yet.',4000);return;}
-  const names=g=>[...new Set(g.bands.map(x=>x.trim()).filter(Boolean))];
-  const seen=new Map(), shown=new Map();
-  for(const g of gigs) for(const b of names(g)){seen.set(bKey(b),(seen.get(bKey(b))||0)+1); if(!shown.has(bKey(b))) shown.set(bKey(b),b);}
-  const lines=[];
-  for(const g of gigs){
-    const range=g.end&&g.end!==g.start?`${g.start} to ${g.end}`:g.start;
-    for(const b of names(g)){const nm=shown.get(bKey(b)); lines.push({name:nm,start:g.start,row:[nm,seen.get(bKey(b)),g.venue||'',range,g.city||'']});}
+  const bands=new Map();
+  for(const g of [...gigs].sort((a,b)=>a.start.localeCompare(b.start))){
+    for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))){
+      const e=bands.get(bKey(b))||{name:b,gigs:[]}; e.gigs.push(g); bands.set(bKey(b),e);
+    }
   }
-  lines.sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true})||a.start.localeCompare(b.start));
-  const rows=[['Band','Times seen','Venue','Date','City'],...lines.map(l=>l.row)];
+  const list=[...bands.values()].sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true}));
+  const range=g=>g.end&&g.end!==g.start?`${g.start} to ${g.end}`:g.start;
+  const rows=[['Band','Times seen','Venue','Date','City'],
+    ...list.map(e=>[e.name,e.gigs.length,e.gigs.map(g=>g.venue||'').join('; '),e.gigs.map(range).join('; '),e.gigs.map(g=>g.city||'').join('; ')])];
   const text='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
   try{
     await saveBlob('gig-log.csv',new Blob([text],{type:'text/csv;charset=utf-8'}));
-    notice(`Exported ${lines.length} band row${lines.length===1?'':'s'} to CSV.`,6000);
+    notice(`Exported ${list.length} band${list.length===1?'':'s'} to CSV.`,6000);
   }catch(x){
     if(x&&(x.message==='declined'||x.code==='declined')) return;
     notice((x&&x.message)||'The export failed.');
