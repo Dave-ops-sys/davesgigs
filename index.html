@@ -153,6 +153,16 @@ textarea{min-height:84px;resize:vertical}
 .col .l{color:var(--muted);margin-top:6px}
 
 .pv .btn{display:block;margin-top:6px}
+.hlbox:not(:empty){background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.hlhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.hlhead h2{margin:0;font:700 20px/1.2 var(--body);letter-spacing:-.01em}
+.hlgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px 28px}
+.hl{display:block;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit}
+button.hl{cursor:pointer}
+button.hl:hover .hv{color:var(--accent)}
+.hk{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.hv{font-size:17px;font-weight:700;line-height:1.25}
+.hd{font-size:14px;color:var(--muted);margin-top:2px}
 .jump{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px;background:var(--bg);padding:10px 0;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .jump button{min-width:34px;height:34px;border:1.5px solid var(--ink);background:#fff;border-radius:8px;font-weight:700;cursor:pointer}
 .jump button:hover:not(:disabled){background:var(--ink);color:#fff}
@@ -215,6 +225,7 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
 <body>
 <div class="wrap">
   <header>
+    <section class="hlbox" id="highlights" aria-label="Highlights"></section>
     <div class="tiles" id="heroTiles" aria-live="polite"></div>
     <div class="most" id="mostBand" hidden></div>
   </header>
@@ -438,14 +449,54 @@ function chrome(){
   $('export').hidden=!(canEdit&&downloads);
   $('status').textContent=IN_CLAUDE?(canEdit?'Gigs are saved in Claude.':'Viewing only.'):'';
 }
-function render(){
-  chrome();
-  $('gigsView').hidden=view!=='gigs'; $('statsView').hidden=view!=='stats'; $('artistsView').hidden=view!=='artists'; $('festivalsView').hidden=view!=='festivals';
-  document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===view)));
-  if(view==='stats'){renderStats();return;}
-  if(view==='artists'){renderArtists();return;}
-  if(view==='festivals'){renderFestivals();return;}
-  $('importBanner').innerHTML=importBanner();
+/* ---------- header: highlights and totals ---------- */
+let hlYear='';
+function pickTop(map){
+  const arr=[...map.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name));
+  if(!arr.length) return {names:[],n:0};
+  const n=arr[0].n; return {names:arr.filter(e=>e.n===n).map(e=>e.name),n};
+}
+const namesText=a=>a.length>2?`${a.slice(0,2).join(', ')} +${a.length-2} more`:a.join(' and ');
+function renderHighlights(){
+  const box=$('highlights');
+  if(!gigs.length){box.innerHTML='';return;}
+  const years=[...new Set(gigs.map(g=>g.start.slice(0,4)))].sort().reverse();
+  if(hlYear&&!years.includes(hlYear)) hlYear='';
+  const set=gigs.filter(g=>!hlYear||g.start.startsWith(hlYear)).sort((a,b)=>a.start.localeCompare(b.start));
+  const of=hlYear?` of ${hlYear}`:'';
+  const loc=g=>[g.venue,g.city].filter(Boolean).join(', ');
+  const sub=g=>[loc(g),dateLabel(g)].filter(Boolean).join(' · ');
+  const items=[], first=set[0], last=set[set.length-1];
+  items.push({k:hlYear?`First gig${of}`:'First gig',v:titleOf(first),d:sub(first),gig:first.id});
+  items.push({k:hlYear?`Last gig${of}`:'Most recent gig',v:titleOf(last),d:sub(last),gig:last.id});
+  const long=set.reduce((m,g)=>!m||dayCount(g)>dayCount(m)?g:m,null);
+  items.push(dayCount(long)>1
+    ?{k:'Longest event',v:`${titleOf(long)}${long.eventName?' '+long.start.slice(0,4):''}`,d:`${[loc(long),dateLabel(long)].filter(Boolean).join(' · ')} · ${dayCount(long)} days`,gig:long.id}
+    :{k:'Longest event',v:'No multi-day events',d:''});
+  const topItem=(label,map)=>{
+    const t=pickTop(map);
+    if(!t.n) return {k:label,v:'None yet',d:''};
+    if(t.n===1&&hlYear) return {k:label,v:'No repeats',d:'Every one seen once'};
+    return {k:label,v:namesText(t.names),d:`${t.n} time${t.n===1?'':'s'}${t.names.length>1?' each':''}`,band:t.names.length===1?t.names[0]:''};
+  };
+  const hc=new Map(), bc=new Map();
+  for(const g of set){
+    if(!(g.eventName||'').trim()){const hb=(g.bands[0]||'').trim(); if(hb) bump(hc,bKey(hb),hb,1);}
+    for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))) bump(bc,bKey(b),b,1);
+  }
+  items.push(topItem('Most seen headliner',hc));
+  items.push(topItem('Most seen band',bc));
+  const perMonth=new Array(12).fill(0);
+  for(const g of set) for(const d of dayList(g)) perMonth[d.getMonth()]++;
+  const mMax=Math.max(...perMonth), names=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  items.push({k:'Busiest month',v:mMax?namesText(perMonth.map((n,i)=>n===mMax?names[i]:null).filter(Boolean)):'None yet',d:mMax?`${mMax} gig${mMax===1?'':'s'}`:''});
+  box.innerHTML=`<div class="hlhead"><h2>Highlights</h2><select id="hlYear" aria-label="Highlights year"><option value="">All time</option>${years.map(y=>`<option${y===hlYear?' selected':''}>${y}</option>`).join('')}</select></div>
+    <div class="hlgrid">${items.map(it=>{
+      const inner=`<div class="hk">${esc(it.k)}</div><div class="hv">${esc(it.v)}</div>${it.d?`<div class="hd">${esc(it.d)}</div>`:''}`;
+      return it.gig?`<button class="hl" data-gig="${esc(it.gig)}">${inner}</button>`:it.band?`<button class="hl" data-band="${esc(it.band)}">${inner}</button>`:`<div class="hl">${inner}</div>`;
+    }).join('')}</div>`;
+}
+function renderHeader(){
   const days=gigs.reduce((n,g)=>n+dayCount(g),0);
   const allBands=new Map(), allCities=new Set();
   for(const g of gigs){
@@ -457,7 +508,25 @@ function render(){
   const most=ranked.length?ranked.filter(e=>e.n===ranked[0].n):[];
   $('mostBand').hidden=!most.length;
   $('mostBand').innerHTML=most.length?`<span class="lbl">Most seen band${most.length>1?'s':''}</span>${most.slice(0,3).map(e=>`<button class="mb" data-band="${esc(e.name)}" title="See every gig with ${esc(e.name)}">${esc(e.name)}</button>`).join('')}<span class="mc">${ranked[0].n} time${ranked[0].n===1?'':'s'}</span>`:'';
-  const years=[...new Set(gigs.map(g=>g.start.slice(0,4)))].sort().reverse();
+  renderHighlights();
+}
+$('highlights').addEventListener('change',e=>{if(e.target.id==='hlYear'){hlYear=e.target.value;renderHighlights();}});
+$('highlights').addEventListener('click',e=>{
+  const g=e.target.closest('[data-gig]'); if(g){openTile(g.dataset.gig);return;}
+  const b=e.target.closest('[data-band]');
+  if(b){bandName=b.dataset.band;bandKey=bKey(bandName);eventKey=null;eventNm='';yearSel='';$('search').value='';go('gigs');window.scrollTo(0,0);}
+});
+
+function render(){
+  chrome();
+  renderHeader();
+  $('gigsView').hidden=view!=='gigs'; $('statsView').hidden=view!=='stats'; $('artistsView').hidden=view!=='artists'; $('festivalsView').hidden=view!=='festivals';
+  document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===view)));
+  if(view==='stats'){renderStats();return;}
+  if(view==='artists'){renderArtists();return;}
+  if(view==='festivals'){renderFestivals();return;}
+  $('importBanner').innerHTML=importBanner();
+    const years=[...new Set(gigs.map(g=>g.start.slice(0,4)))].sort().reverse();
   if(yearSel&&!years.includes(yearSel)) yearSel='';
   $('yearSel').innerHTML='<option value="">All years</option>'+years.map(y=>`<option${y===yearSel?' selected':''}>${y}</option>`).join('');
   const q=$('search').value.trim().toLowerCase();
