@@ -20,11 +20,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 header{display:grid;gap:14px;padding-bottom:26px}
 header .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
-.most{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px}
-.most .lbl{flex-basis:100%;color:var(--muted);font-size:15px}
-.most .mb{font:400 clamp(30px,6vw,46px)/1.05 var(--head);background:none;border:0;padding:0;cursor:pointer;text-align:left}
-.most .mb:hover{color:var(--accent);text-decoration:underline}
-.most .mc{color:var(--accent);font-weight:700;font-size:20px}
 #bulkBtn{margin-left:auto;align-self:center}
 #add{margin-left:8px;align-self:center}
 .count{display:flex;align-items:baseline;gap:14px;margin:0}
@@ -160,9 +155,9 @@ textarea{min-height:84px;resize:vertical}
 .hl{display:block;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit}
 button.hl{cursor:pointer}
 button.hl:hover .hv{color:var(--accent)}
-.hk{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.hk{font-size:14px;font-weight:700;color:var(--accent);margin-bottom:2px}
 .hv{font-size:17px;font-weight:700;line-height:1.25}
-.hd{font-size:14px;color:var(--muted);margin-top:2px}
+.hd{font-size:15px;font-weight:700;color:var(--accent);margin-top:2px}
 .jump{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px;background:var(--bg);padding:10px 0;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .jump button{min-width:34px;height:34px;border:1.5px solid var(--ink);background:#fff;border-radius:8px;font-weight:700;cursor:pointer}
 .jump button:hover:not(:disabled){background:var(--ink);color:#fff}
@@ -227,7 +222,6 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
   <header>
     <section class="hlbox" id="highlights" aria-label="Highlights"></section>
     <div class="tiles" id="heroTiles" aria-live="polite"></div>
-    <div class="most" id="mostBand" hidden></div>
   </header>
   <nav class="tabs" aria-label="Sections"><button data-tab="gigs">Gigs</button><button data-tab="stats">Stats</button><button data-tab="artists">Artist A-Z</button><button data-tab="festivals">Festivals</button><button class="btn" id="bulkBtn" hidden>Bulk import</button><button class="btn primary" id="add" hidden>Add gig</button></nav>
   <div id="notice"></div>
@@ -504,10 +498,6 @@ function renderHeader(){
     if((g.city||'').trim()) allCities.add(bKey(g.city));
   }
   $('heroTiles').innerHTML=`<div class="stile"><b>${days}</b><span>${days===1?'gig':'gigs'}</span></div><div class="stile"><b>${allBands.size}</b><span>bands seen</span></div><div class="stile"><b>${allCities.size}</b><span>${allCities.size===1?'city':'cities'}</span></div>`;
-  const ranked=[...allBands.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name));
-  const most=ranked.length?ranked.filter(e=>e.n===ranked[0].n):[];
-  $('mostBand').hidden=!most.length;
-  $('mostBand').innerHTML=most.length?`<span class="lbl">Most seen band${most.length>1?'s':''}</span>${most.slice(0,3).map(e=>`<button class="mb" data-band="${esc(e.name)}" title="See every gig with ${esc(e.name)}">${esc(e.name)}</button>`).join('')}<span class="mc">${ranked[0].n} time${ranked[0].n===1?'':'s'}</span>`:'';
   renderHighlights();
 }
 $('highlights').addEventListener('change',e=>{if(e.target.id==='hlYear'){hlYear=e.target.value;renderHighlights();}});
@@ -622,11 +612,6 @@ function renderStats(){
       <div class="panel wide"><h3>Busiest months</h3><div class="sub">${busiest?`Busiest: ${esc(busiest)}. `:''}Gigs by month of the year, ${period||'all years'}</div>${colChart(mItems,mHi)}</div>
     </div>`;
 }
-$('mostBand').addEventListener('click',e=>{
-  const b=e.target.closest('[data-band]'); if(!b) return;
-  bandName=b.dataset.band; bandKey=bKey(bandName); yearSel=''; $('search').value='';
-  go('gigs'); window.scrollTo(0,0);
-});
 $('statsView').addEventListener('click',e=>{
   const b=e.target.closest('[data-band]'); if(!b) return;
   bandName=b.dataset.band; bandKey=bKey(bandName); yearSel=''; $('search').value='';
