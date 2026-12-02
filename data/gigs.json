@@ -294,6 +294,43 @@
     "id": "gmx5dvpna922i"
   },
   {
+    "eventName": "Damnation Festival",
+    "bands": [
+      "The Haunted",
+      "Skindred",
+      "Stampin' Ground",
+      "Akercocke",
+      "Evile",
+      "Murder One",
+      "Ephel Duath"
+    ],
+    "start": "2006-10-15",
+    "end": "2006-10-15",
+    "venue": "Jillys Rockworld",
+    "city": "Manchester",
+    "price": null,
+    "description": "",
+    "ticket": null,
+    "photos": [],
+    "id": "gmx5esjehv7r6"
+  },
+  {
+    "eventName": "",
+    "bands": [
+      "Slit",
+      "Reth"
+    ],
+    "start": "2006-09-21",
+    "end": "2006-09-21",
+    "venue": "Satans Hollow",
+    "city": "Manchester",
+    "price": 5,
+    "description": "",
+    "ticket": "Archive/2006/09 September/2006-09-21 Slit/ticket.jpg",
+    "photos": [],
+    "id": "gmx5f6fmz330r"
+  },
+  {
     "eventName": "",
     "bands": [
       "Frank Turner",
@@ -309,6 +346,42 @@
     "ticket": null,
     "photos": [],
     "id": "gmx5cms86h7qm"
+  },
+  {
+    "eventName": "",
+    "bands": [
+      "Skindred",
+      "Multi Purpose Chemical",
+      "Daywalkers"
+    ],
+    "start": "2006-06-28",
+    "end": "2006-06-28",
+    "venue": "Academy 3",
+    "city": "Manchester",
+    "price": 9,
+    "description": "",
+    "ticket": "Archive/2006/06 June/2006-06-28 Skindred/ticket.jpg",
+    "photos": [],
+    "id": "gmx5fvkpz3wtw"
+  },
+  {
+    "eventName": "Download Festival",
+    "bands": [
+      "Tool",
+      "Metallica",
+      "Guns N Roses"
+    ],
+    "start": "2006-06-09",
+    "end": "2006-06-11",
+    "venue": "Donington Park",
+    "city": "Derby",
+    "price": 115,
+    "description": "",
+    "ticket": "Archive/2006/06 June/2006-06-09 Download Festival/ticket.jpg",
+    "photos": [
+      "Archive/2006/06 June/2006-06-09 Download Festival/photo-1.jpg"
+    ],
+    "id": "gmx5fvkpz2me2"
   },
   {
     "eventName": "",
@@ -399,7 +472,7 @@
     ],
     "start": "2006-02-04",
     "end": "2006-02-04",
-    "venue": "Astoria",
+    "venue": "Mean Fiddler",
     "city": "London",
     "price": 11,
     "description": "",
@@ -408,6 +481,25 @@
       "Archive/2006/02 February/2006-02-04 Fozzy/photo-1.jpg"
     ],
     "id": "gmx59t0ee38mf"
+  },
+  {
+    "eventName": "",
+    "bands": [
+      "Cradle Of Filth",
+      "Cathedral"
+    ],
+    "start": "2005-12-11",
+    "end": "2005-12-11",
+    "venue": "Academy 1",
+    "city": "Manchester",
+    "price": 14,
+    "description": "",
+    "ticket": "Archive/2005/12 December/2005-12-11 Cradle Of Filth/ticket.jpg",
+    "photos": [
+      "Archive/2005/12 December/2005-12-11 Cradle Of Filth/photo-1.jpg",
+      "Archive/2005/12 December/2005-12-11 Cradle Of Filth/photo-2.jpg"
+    ],
+    "id": "gmx5fvkpz1x07"
   },
   {
     "eventName": "Damnation Festival",
@@ -439,7 +531,7 @@
     ],
     "start": "2005-11-13",
     "end": "2005-11-13",
-    "venue": "Academy 2",
+    "venue": "Academy 1",
     "city": "Manchester",
     "price": 13.5,
     "description": "",
@@ -590,6 +682,23 @@
   {
     "eventName": "",
     "bands": [
+      "Lostprophets",
+      "Eighteen Visions",
+      "Hondo Maclean"
+    ],
+    "start": "2004-11-25",
+    "end": "2004-11-25",
+    "venue": "Apollo",
+    "city": "Manchester",
+    "price": 14.5,
+    "description": "",
+    "ticket": "Archive/2004/11 November/2004-11-25 Lostprophets/ticket.jpg",
+    "photos": [],
+    "id": "gmx5f6fmz2ejy"
+  },
+  {
+    "eventName": "",
+    "bands": [
       "Fony"
     ],
     "start": "2004-11-10",
@@ -686,6 +795,21 @@
   {
     "eventName": "",
     "bands": [
+      "Nickelback"
+    ],
+    "start": "2004-06-14",
+    "end": "2004-06-14",
+    "venue": "Apollo",
+    "city": "Manchester",
+    "price": 21,
+    "description": "",
+    "ticket": "Archive/2004/06 June/2004-06-14 Nickelback/ticket.jpg",
+    "photos": [],
+    "id": "gmx5fvkpz0402"
+  },
+  {
+    "eventName": "",
+    "bands": [
       "InMe"
     ],
     "start": "2004-06-09",
@@ -758,6 +882,22 @@
     "ticket": "Archive/2004/02 February/2004-02-14 The Distillers/ticket.jpg",
     "photos": [],
     "id": "gmx5dvpna1sqf"
+  },
+  {
+    "eventName": "",
+    "bands": [
+      "Metallica",
+      "Godsmack"
+    ],
+    "start": "2003-12-20",
+    "end": "2003-12-20",
+    "venue": "Earl's Court",
+    "city": "London",
+    "price": 28.5,
+    "description": "",
+    "ticket": "Archive/2003/12 December/2003-12-20 Metallica/ticket.jpg",
+    "photos": [],
+    "id": "gmx5f6fmz1hm3"
   },
   {
     "eventName": "",
@@ -860,6 +1000,21 @@
       "Archive/2003/10 October/2003-10-03 Spineshank/photo-1.jpg"
     ],
     "id": "gmx5dvpna8dlc"
+  },
+  {
+    "eventName": "",
+    "bands": [
+      "Adema"
+    ],
+    "start": "2003-09-15",
+    "end": "2003-09-15",
+    "venue": "Academy 3",
+    "city": "Manchester",
+    "price": 8,
+    "description": "",
+    "ticket": "Archive/2003/09 September/2003-09-15 Adema/ticket.jpg",
+    "photos": [],
+    "id": "gmx5f6fmz0ksr"
   },
   {
     "bands": [
