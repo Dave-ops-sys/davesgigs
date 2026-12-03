@@ -546,6 +546,7 @@ const MONTH_FULL=['january','february','march','april','may','june','july','augu
 const MONTH_SHORT=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const monthIndex=w=>{w=w.toLowerCase().replace(/\.$/,'');if(w==='sept')return 8;const i=MONTH_FULL.indexOf(w);return i>=0?i:MONTH_SHORT.indexOf(w);};
 function termMatcher(t){
+  if(t==='nopic') return g=>!g.ticket;
   const text=g=>[g.eventName,g.venue,g.city,g.description,...g.bands].join(' ').toLowerCase().includes(t);
   let m;
   if((m=t.match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/))){
