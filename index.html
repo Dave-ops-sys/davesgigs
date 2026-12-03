@@ -148,6 +148,9 @@ textarea{min-height:84px;resize:vertical}
 .col .l{color:var(--muted);margin-top:6px}
 
 .pv .btn{display:block;margin-top:6px}
+.bandcell{max-height:96px;overflow-y:auto;white-space:normal;width:440px;max-width:60vw;font-size:13px;line-height:1.45;padding-right:6px}
+.bandcell b{color:var(--accent)}
+.bandcell mark{background:#d7f0df;color:inherit;border-radius:3px;padding:0 2px}
 .lc{overflow-x:auto}
 .lc svg{display:block;width:100%;min-width:640px;height:auto}
 .lc text{font-family:var(--body)}
@@ -203,6 +206,8 @@ button.hl:hover .hv{color:var(--accent)}
 .bbtns{display:flex;gap:8px}
 #filterBanner .fbanner{justify-content:flex-start}
 #importDlg{max-width:900px}
+#confirmDlg{max-width:440px}
+#cfYes{background:var(--danger);color:#fff;border-color:var(--danger)}
 .seg{display:flex;gap:6px}
 .seg button{border:1.5px solid var(--ink);background:#fff;border-radius:999px;padding:7px 16px;font-weight:600;cursor:pointer}
 .seg button.on{background:var(--ink);color:#fff}
@@ -289,6 +294,14 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
       <button class="btn" id="bulkCancel" type="button">Cancel</button>
       <button class="btn primary" id="bulkGo" type="button" disabled>Import</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="confirmDlg" aria-label="Confirm">
+  <div class="form">
+    <h3>Are you sure?</h3>
+    <p id="cfText" style="margin:0"></p>
+    <div class="formactions"><button class="btn" id="cfNo" type="button">Cancel</button><button class="btn danger" id="cfYes" type="button">Delete</button></div>
   </div>
 </dialog>
 
@@ -644,6 +657,7 @@ const spanText=days=>{
 const monthText=n=>new Date(Math.floor(n/12),n%12,1).toLocaleDateString('en-GB',{month:'short',year:'numeric'});
 const azCmp=(a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true});
 let statsInfo=[], fsQuery='', fsSort='az', cmpYear='';
+let statsSup=[], spQuery='', spSort='hd', spFest=true, statsVenues=[], vnQuery='', vnSort='az';
 function bandSightings(){
   const map=new Map();
   for(const g of [...gigs].sort((a,b)=>a.start.localeCompare(b.start))){
@@ -700,6 +714,23 @@ function lineChart(items,hi){
     ${items.map((x,i)=>`<text class="yl" x="${X(i).toFixed(1)}" y="${H-14}">${esc(x.t)}</text>`).join('')}
   </svg>`;
 }
+const nameCmp=(a,b)=>sortName(a).localeCompare(sortName(b),'en',{sensitivity:'base',numeric:true});
+function spHtml(){
+  const q=spQuery.trim().toLowerCase();
+  const by={hd:(a,b)=>a.hd.date.localeCompare(b.hd.date),az:azCmp,between:(a,b)=>b.between-a.between,first:(a,b)=>a.f.date.localeCompare(b.f.date)}[spSort]||azCmp;
+  const rows=statsSup.filter(u=>(spFest||u.kind==='support')&&(!q||u.name.toLowerCase().includes(q))).sort((a,b)=>by(a,b)||azCmp(a,b));
+  if(!rows.length) return `<div class="sub">${q?`No band matching “${esc(spQuery.trim())}”.`:'No bands to show yet.'}</div>`;
+  const at=g=>[g.venue,g.city].filter(Boolean).join(', ');
+  return `<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr><th>Band</th><th>First seen</th><th>First headlined</th><th>Time between</th></tr></thead><tbody>${rows.map(u=>`<tr><td><button class="gl" data-band="${esc(u.name)}">${esc(u.name)}</button></td><td>${ld(u.f.date)}<br><span class="sub" style="margin:0">${u.kind==='support'?`${esc(at(u.f.g))}, supporting ${esc(u.f.g.bands[0]||'')}`:`${esc(u.f.g.eventName)} ${u.f.g.start.slice(0,4)}, festival`}</span></td><td>${ld(u.hd.date)}<br><span class="sub" style="margin:0">${esc(at(u.hd.g))}</span></td><td>${spanText(u.between)}</td></tr>`).join('')}</tbody></table></div><div class="sub" style="margin:8px 0 0">${rows.length} of ${statsSup.length} bands</div>`;
+}
+function venHtml(){
+  const q=vnQuery.trim().toLowerCase();
+  const by={az:(a,b)=>nameCmp(a.name,b.name),times:(a,b)=>b.n-a.n,first:(a,b)=>a.first.localeCompare(b.first),last:(a,b)=>b.last.localeCompare(a.last)}[vnSort]||((a,b)=>nameCmp(a.name,b.name));
+  const rows=statsVenues.filter(v=>!q||v.name.toLowerCase().includes(q)||v.city.toLowerCase().includes(q)||v.bandList.some(b=>b.toLowerCase().includes(q))).sort((a,b)=>by(a,b)||nameCmp(a.name,b.name));
+  if(!rows.length) return `<div class="sub">No venue or band matching “${esc(vnQuery.trim())}”.</div>`;
+  const hit=b=>q&&b.toLowerCase().includes(q)?`<mark>${esc(b)}</mark>`:esc(b);
+  return `<div class="tblw" style="max-height:480px"><table class="tbl"><thead><tr><th>Venue</th><th>First visited</th><th>Last visited</th><th class="num">Gigs</th><th>Bands seen there</th></tr></thead><tbody>${rows.map(v=>`<tr><td><button class="gl" data-venue="${esc(v.key)}" data-vname="${esc(v.name)}">${esc(v.name)}</button>${v.city?`<br><span class="sub" style="margin:0">${esc(v.city)}</span>`:''}</td><td>${ld(v.first)}</td><td>${ld(v.last)}</td><td class="num">${v.n}</td><td><div class="bandcell"><b>${v.bandList.length} band${v.bandList.length===1?'':'s'}</b>: ${v.bandList.map(hit).join(', ')}</div></td></tr>`).join('')}</tbody></table></div><div class="sub" style="margin:8px 0 0">${rows.length} of ${statsVenues.length} venues</div>`;
+}
 function extraStats(set,years){
   const info=bandSightings();
   statsInfo=[...info.values()].map(e=>{
@@ -717,17 +748,28 @@ function extraStats(set,years){
     <div class="tiles mini">${tile(once,'seen once')}${tile(again,'seen more than once')}${tile(total?Math.round(again/total*100)+'%':'0%','of your bands came back')}</div>
     <div class="sub" style="margin:18px 0 6px">New bands discovered each year, counted the first time you saw them</div>${colChart(newItems,[])}</div>`;
   /* support to headliner */
-  const up=[];
+  statsSup=[];
   for(const e of info.values()){
-    const f=e.s[0];
-    if((f.g.eventName||'').trim()||f.idx===0) continue;
+    const f=e.s[0], fest=!!(f.g.eventName||'').trim();
+    if(f.idx===0&&!fest) continue;
     const hd=e.s.find(s=>!(s.g.eventName||'').trim()&&s.idx===0&&s.date>f.date);
-    if(hd) up.push({name:e.name,f,hd});
+    if(hd) statsSup.push({name:e.name,f,hd,kind:fest?'festival':'support',between:dayNum(hd.date)-dayNum(f.date)});
   }
-  up.sort((a,b)=>a.hd.date.localeCompare(b.hd.date));
-  const at=g=>[g.venue,g.city].filter(Boolean).join(', ');
-  const supRows=up.length?`<div class="tblw" style="max-height:360px"><table class="tbl"><thead><tr><th>Band</th><th>First seen as support</th><th>First headlined</th><th>Time between</th></tr></thead><tbody>${up.map(u=>`<tr><td><button class="gl" data-band="${esc(u.name)}">${esc(u.name)}</button></td><td>${ld(u.f.date)}<br><span class="sub" style="margin:0">${esc(at(u.f.g))}, supporting ${esc(u.f.g.bands[0]||'')}</span></td><td>${ld(u.hd.date)}<br><span class="sub" style="margin:0">${esc(at(u.hd.g))}</span></td><td>${spanText(dayNum(u.hd.date)-dayNum(u.f.date))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="sub">No band has gone from support act to headliner in your log yet.</div>';
-  const supportPanel=`<div class="panel wide"><h3>Support to headliner</h3><div class="sub">All time. ${up.length} band${up.length===1?'':'s'} you first saw as a support act and later saw headlining. Festival gigs are left out.</div>${supRows}</div>`;
+  const supportPanel=`<div class="panel wide"><h3>Support to headliner</h3><div class="sub">All time. Bands you first saw as a support act, or at a festival, and later saw headlining a gig of their own. Scroll for the full list, and select a band to see its gigs.</div>
+    <div class="fsbar"><input class="search" id="spFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(spQuery)}"><label class="sel">Sort by <select id="spSort">${[['hd','First headlined'],['az','Name A-Z'],['between','Longest time between'],['first','First seen']].map(([v,l])=>`<option value="${v}"${v===spSort?' selected':''}>${l}</option>`).join('')}</select></label><label class="check" style="font-size:14px"><input type="checkbox" id="spFest"${spFest?' checked':''}> Include bands first seen at festivals</label></div><div id="spBody">${spHtml()}</div></div>`;
+  /* venues: first and last visited, and the bands seen there */
+  const vmap=new Map();
+  for(const g of gigs){
+    const v=(g.venue||'').trim(); if(!v) continue;
+    const c=(g.city||'').trim(), k=bKey(v)+'|'+bKey(c), end=g.end||g.start;
+    const e=vmap.get(k)||{key:k,name:v,city:c,n:0,first:g.start,last:end,bands:new Map()};
+    e.n++; if(g.start<e.first) e.first=g.start; if(end>e.last) e.last=end;
+    for(const b of g.bands.map(x=>x.trim()).filter(Boolean)) if(!e.bands.has(bKey(b))) e.bands.set(bKey(b),b);
+    vmap.set(k,e);
+  }
+  statsVenues=[...vmap.values()].map(e=>({...e,bandList:[...e.bands.values()].sort(nameCmp)}));
+  const venPanel=`<div class="panel wide"><h3>Venues: first and last visited</h3><div class="sub">All time. When you first and last visited each venue, how many gigs, and every band you saw there. Search by venue or band name.</div>
+    <div class="fsbar"><input class="search" id="vnFind" type="search" placeholder="Find a venue or band…" aria-label="Find a venue or band" value="${esc(vnQuery)}"><label class="sel">Sort by <select id="vnSort">${[['az','Name A-Z'],['times','Most gigs'],['first','First visited'],['last','Last visited']].map(([v,l])=>`<option value="${v}"${v===vnSort?' selected':''}>${l}</option>`).join('')}</select></label></div><div id="vnBody">${venHtml()}</div></div>`;
   /* gaps and streaks */
   const order=[...gigs].sort((a,b)=>a.start.localeCompare(b.start));
   let best=null, endG=null;
@@ -782,11 +824,22 @@ function extraStats(set,years){
   /* year compared with last year */
   const ycur=years.includes(cmpYear)?cmpYear:(years.includes(period)?period:years[0]);
   const cmpPanel=`<div class="panel wide"><div class="shead" style="margin-bottom:8px"><div><h3>Year compared with last year</h3><div class="sub" style="margin:0">Gigs, bands, venues and cities side by side</div></div><select id="cmpYear" aria-label="Year to compare">${years.map(y=>`<option${y===ycur?' selected':''}>${y}</option>`).join('')}</select></div><div id="cmpBody">${cmpHtml()}</div></div>`;
-  return newRepeat+supportPanel+gapsPanel+dayPanel+festPanel+dlPanel+fsPanel+cmpPanel;
+  return newRepeat+supportPanel+gapsPanel+dayPanel+festPanel+dlPanel+fsPanel+venPanel+cmpPanel;
 }
-$('statsView').addEventListener('input',e=>{if(e.target.id==='fsFind'){fsQuery=e.target.value;$('fsBody').innerHTML=fsHtml();}});
+$('statsView').addEventListener('input',e=>{
+  if(e.target.id==='fsFind'){fsQuery=e.target.value;$('fsBody').innerHTML=fsHtml();}
+  if(e.target.id==='spFind'){spQuery=e.target.value;$('spBody').innerHTML=spHtml();}
+  if(e.target.id==='vnFind'){vnQuery=e.target.value;$('vnBody').innerHTML=venHtml();}
+});
+$('statsView').addEventListener('click',e=>{
+  const v=e.target.closest('[data-venue]'); if(!v) return;
+  venueKey=v.dataset.venue;venueNm=v.dataset.vname;bandKey=null;bandName='';eventKey=null;eventNm='';yearSel='';$('search').value='';go('gigs');window.scrollTo(0,0);
+});
 $('statsView').addEventListener('change',e=>{
   if(e.target.id==='fsSort'){fsSort=e.target.value;$('fsBody').innerHTML=fsHtml();}
+  if(e.target.id==='spSort'){spSort=e.target.value;$('spBody').innerHTML=spHtml();}
+  if(e.target.id==='spFest'){spFest=e.target.checked;$('spBody').innerHTML=spHtml();}
+  if(e.target.id==='vnSort'){vnSort=e.target.value;$('vnBody').innerHTML=venHtml();}
   if(e.target.id==='cmpYear'){cmpYear=e.target.value;$('cmpBody').innerHTML=cmpHtml();}
 });
 
@@ -1071,9 +1124,19 @@ $('save').onclick=async()=>{
   }catch(x){$('err').textContent=x.message||'Could not save the gig.';}
   busy(false);
 };
+function askConfirm(text,okLabel){
+  return new Promise(res=>{
+    const dlg=$('confirmDlg'), yes=$('cfYes'), no=$('cfNo');
+    $('cfText').textContent=text; yes.textContent=okLabel||'Delete';
+    const finish=v=>{yes.removeEventListener('click',onYes);no.removeEventListener('click',onNo);dlg.removeEventListener('cancel',onNo);if(dlg.open) dlg.close();res(v);};
+    const onYes=()=>finish(true), onNo=()=>finish(false);
+    yes.addEventListener('click',onYes); no.addEventListener('click',onNo); dlg.addEventListener('cancel',onNo);
+    dlg.showModal();
+  });
+}
 async function removeGig(id){
   const g=gigs.find(x=>x.id===id);
-  if(!confirm(`Delete “${titleOf(g)}” and its images? This can’t be undone.`)) return;
+  if(!(await askConfirm(`Delete “${titleOf(g)}” and its images? This can’t be undone.`,'Delete gig'))) return;
   try{
     await db.collection('gigs').doc(id).delete();
     if(assets) for(const p of [g.ticket,...g.photos]) if(p){try{await assets.delete(p);}catch(e){}}
@@ -1211,7 +1274,7 @@ function importBanner(){
 $('importBanner').addEventListener('click',async e=>{
   const u=e.target.closest('[data-undo]'), k=e.target.closest('[data-keep]'); if(!u&&!k) return;
   const id=(u||k).dataset[u?'undo':'keep'], items=gigs.filter(g=>g.batch===id);
-  if(u&&!confirm(`Remove the ${items.length} gig${items.length===1?'':'s'} from this import? Any you have edited since are kept.`)) return;
+  if(u&&!(await askConfirm(`Remove the ${items.length} gig${items.length===1?'':'s'} from this import? Any you have edited since are kept.`,'Undo import'))) return;
   try{
     for(const g of items){
       if(u){await db.collection('gigs').doc(g.id).delete(); for(const a of [g.ticket,...g.photos]) if(a&&assets){try{await assets.delete(a);}catch(_){}}}
