@@ -528,6 +528,7 @@ function termMatcher(t){
     const len=m[3]?10:m[2]?7:4;
     return g=>text(g)||(g.start.slice(0,len)<=t&&t<=(g.end||g.start).slice(0,len));
   }
+  if(/^(?:[12]|(?:19|20)\d{0,2})$/.test(t)) return g=>text(g)||g.start.slice(0,t.length)===t||(g.end||g.start).slice(0,t.length)===t;
   if((m=t.match(/^([a-z]{3,9})\.?(?:\s+((?:19|20)\d{2}))?$/))&&monthIndex(m[1])>=0){
     const mi=monthIndex(m[1]), yr=m[2];
     return g=>text(g)||dayList(g).some(d=>d.getMonth()===mi&&(!yr||d.getFullYear()===+yr));
@@ -536,7 +537,7 @@ function termMatcher(t){
 }
 function parseQuery(s){
   let terms=s.split(',').map(t=>t.trim()).filter(Boolean);
-  if(terms.length===1){const m=terms[0].match(/^(.*\S)\s+((?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/); if(m) terms=[m[1],m[2]];}
+  if(terms.length===1){const m=terms[0].match(/^(.*\S)\s+((?:[12]|(?:19|20)\d{0,2})(?:-\d{2}(?:-\d{2})?)?)$/); if(m) terms=[m[1],m[2]];}
   return terms.map(t=>termMatcher(t.toLowerCase()));
 }
 let _qs='', _qp=[];
