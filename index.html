@@ -148,6 +148,15 @@ textarea{min-height:84px;resize:vertical}
 .col .l{color:var(--muted);margin-top:6px}
 
 .pv .btn{display:block;margin-top:6px}
+.tiles.mini{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.tiles.mini .stile{background:#fff}
+.tiles.mini .stile b{font-size:clamp(34px,5vw,44px)}
+.fsbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.big{font:700 24px/1.2 var(--body);color:var(--accent)}
+.hk2{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.tbl .num,.tbl th.num{text-align:right}
+.tbl td.good{color:var(--accent);font-weight:700}
+.tbl .gl{font-size:14px}
 .hlbox:not(:empty){background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
 .hlhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .hlhead h2{margin:0;font:700 20px/1.2 var(--body);letter-spacing:-.01em}
@@ -223,12 +232,12 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
     <section class="hlbox" id="highlights" aria-label="Highlights"></section>
     <div class="tiles" id="heroTiles" aria-live="polite"></div>
   </header>
-  <nav class="tabs" aria-label="Sections"><button data-tab="gigs">Gigs</button><button data-tab="stats">Stats</button><button data-tab="artists">Artist A-Z</button><button data-tab="festivals">Festivals</button><button class="btn" id="bulkBtn" hidden>Bulk import</button><button class="btn primary" id="add" hidden>Add gig</button></nav>
+  <nav class="tabs" aria-label="Sections"><button data-tab="gigs">Gigs</button><button data-tab="stats">Stats</button><button data-tab="artists">Artist A-Z</button><button data-tab="festivals">Festivals</button><button data-tab="venues">Venues</button><button class="btn" id="bulkBtn" hidden>Bulk import</button><button class="btn primary" id="add" hidden>Add gig</button></nav>
   <div id="notice"></div>
   <div id="gigsView">
   <div class="bar">
     <label class="sel">Year <select id="yearSel" aria-label="Filter by year"></select></label>
-    <input class="search" id="search" type="search" placeholder="Search bands, venues, cities" aria-label="Search gigs">
+    <input class="search" id="search" type="search" placeholder="Search, e.g. biffy clyro, 2005" aria-label="Search gigs">
     <div class="grow"></div>
     <button class="btn small" id="expandAll">Expand all</button>
     <button class="btn small" id="collapseAll">Collapse all</button>
@@ -241,6 +250,7 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
   <section id="statsView" hidden></section>
   <section id="artistsView" hidden></section>
   <section id="festivalsView" hidden></section>
+  <section id="venuesView" hidden></section>
   <footer>
     <span id="status"></span>
     <button class="btn small" id="export" hidden>Export for GitHub</button>
@@ -416,8 +426,8 @@ async function uploadImg(d){
 }
 
 /* ---------- render ---------- */
-let collapsed=new Set(), yearSel='', bandKey=null, bandName='', eventKey=null, eventNm='';
-const VIEWS={'#stats':'stats','#artists':'artists','#festivals':'festivals'};
+let collapsed=new Set(), yearSel='', bandKey=null, bandName='', eventKey=null, eventNm='', venueKey=null, venueNm='';
+const VIEWS={'#stats':'stats','#artists':'artists','#festivals':'festivals','#venues':'venues'};
 let view=VIEWS[location.hash]||'gigs', period='', bandQuery='', statsBands=new Map();
 const bKey=b=>b.trim().toLowerCase();
 const bandCount=k=>gigs.filter(g=>g.bands.some(b=>bKey(b)===k)).length;
@@ -507,14 +517,40 @@ $('highlights').addEventListener('click',e=>{
   if(b){bandName=b.dataset.band;bandKey=bKey(bandName);eventKey=null;eventNm='';yearSel='';$('search').value='';go('gigs');window.scrollTo(0,0);}
 });
 
+/* ---------- search: "biffy clyro, 2005" filters by every part ---------- */
+const MONTH_FULL=['january','february','march','april','may','june','july','august','september','october','november','december'];
+const MONTH_SHORT=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const monthIndex=w=>{w=w.toLowerCase().replace(/\.$/,'');if(w==='sept')return 8;const i=MONTH_FULL.indexOf(w);return i>=0?i:MONTH_SHORT.indexOf(w);};
+function termMatcher(t){
+  const text=g=>[g.eventName,g.venue,g.city,g.description,...g.bands].join(' ').toLowerCase().includes(t);
+  let m;
+  if((m=t.match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/))){
+    const len=m[3]?10:m[2]?7:4;
+    return g=>text(g)||(g.start.slice(0,len)<=t&&t<=(g.end||g.start).slice(0,len));
+  }
+  if((m=t.match(/^([a-z]{3,9})\.?(?:\s+((?:19|20)\d{2}))?$/))&&monthIndex(m[1])>=0){
+    const mi=monthIndex(m[1]), yr=m[2];
+    return g=>text(g)||dayList(g).some(d=>d.getMonth()===mi&&(!yr||d.getFullYear()===+yr));
+  }
+  return text;
+}
+function parseQuery(s){
+  let terms=s.split(',').map(t=>t.trim()).filter(Boolean);
+  if(terms.length===1){const m=terms[0].match(/^(.*\S)\s+((?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/); if(m) terms=[m[1],m[2]];}
+  return terms.map(t=>termMatcher(t.toLowerCase()));
+}
+let _qs='', _qp=[];
+function matchQuery(g,q){ if(!q) return true; if(q!==_qs){_qs=q;_qp=parseQuery(q);} return _qp.every(f=>f(g)); }
+
 function render(){
   chrome();
   renderHeader();
-  $('gigsView').hidden=view!=='gigs'; $('statsView').hidden=view!=='stats'; $('artistsView').hidden=view!=='artists'; $('festivalsView').hidden=view!=='festivals';
+  $('gigsView').hidden=view!=='gigs'; $('statsView').hidden=view!=='stats'; $('artistsView').hidden=view!=='artists'; $('festivalsView').hidden=view!=='festivals'; $('venuesView').hidden=view!=='venues';
   document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===view)));
   if(view==='stats'){renderStats();return;}
   if(view==='artists'){renderArtists();return;}
   if(view==='festivals'){renderFestivals();return;}
+  if(view==='venues'){renderVenues();return;}
   $('importBanner').innerHTML=importBanner();
     const years=[...new Set(gigs.map(g=>g.start.slice(0,4)))].sort().reverse();
   if(yearSel&&!years.includes(yearSel)) yearSel='';
@@ -523,12 +559,16 @@ function render(){
   const shown=gigs.filter(g=>(!yearSel||g.start.startsWith(yearSel))
       &&(!bandKey||g.bands.some(b=>bKey(b)===bandKey))
       &&(!eventKey||bKey(g.eventName||'')===eventKey)
-      &&(!q||[g.eventName,g.venue,g.city,g.description,...g.bands].join(' ').toLowerCase().includes(q)))
+      &&(!venueKey||(bKey(g.venue||'')+'|'+bKey(g.city||''))===venueKey)
+      &&matchQuery(g,q))
     .sort((a,b)=>b.start.slice(0,4).localeCompare(a.start.slice(0,4))||a.start.localeCompare(b.start));
   const n=bandKey?bandCount(bandKey):0;
   const ne=eventKey?gigs.filter(g=>bKey(g.eventName||'')===eventKey).length:0;
-  const what=bandKey&&eventKey?`Showing gigs with <b>${esc(bandName)}</b> at <b>${esc(eventNm)}</b>`:bandKey?`Showing gigs with <b>${esc(bandName)}</b> (seen ${n} time${n===1?'':'s'})`:`Showing gigs at <b>${esc(eventNm)}</b> (${ne} time${ne===1?'':'s'})`;
-  $('filterBanner').innerHTML=(bandKey||eventKey)?`<div class="fbanner"><span>${what}</span><button class="btn small" data-clear>Clear filter ✕</button></div>`:'';
+  const nv=venueKey?gigs.filter(g=>(bKey(g.venue||'')+'|'+bKey(g.city||''))===venueKey).length:0;
+  const bits=[]; if(bandKey) bits.push(`with <b>${esc(bandName)}</b>`); if(eventKey) bits.push(`at <b>${esc(eventNm)}</b>`); if(venueKey) bits.push(`at <b>${esc(venueNm)}</b>`);
+  const single=(bandKey?1:0)+(eventKey?1:0)+(venueKey?1:0)===1;
+  const cnt=!single?'':bandKey?` (seen ${n} time${n===1?'':'s'})`:eventKey?` (${ne} time${ne===1?'':'s'})`:` (${nv} gig${nv===1?'':'s'})`;
+  $('filterBanner').innerHTML=bits.length?`<div class="fbanner"><span>Showing gigs ${bits.join(' ')}${cnt}</span><button class="btn small" data-clear>Clear filter ✕</button></div>`:'';
   const list=$('list');
   if(!loaded){list.innerHTML='<div class="empty">Loading gigs…</div>';return;}
   if(!shown.length){
@@ -578,6 +618,131 @@ function bandListHtml(){
   if(!hits.length) return `<div class="sub">No band matching “${esc(bandQuery.trim())}” in ${period||'your log'}.</div>`;
   return `<div class="sub">${hits.length} match${hits.length===1?'':'es'}, times seen</div>`+rankHtml(hits.slice(0,50),true);
 }
+/* ---------- more stats ---------- */
+const DAY_MS=864e5;
+const dayNum=s=>Math.round(parse(s).getTime()/DAY_MS);
+const ld=s=>fmt(s,{day:'numeric',month:'short',year:'numeric'});
+const spanText=days=>{
+  if(days<45) return `${days} day${days===1?'':'s'}`;
+  const m=Math.round(days/30.4375);
+  if(m<24) return `${m} month${m===1?'':'s'}`;
+  const y=Math.floor(m/12), r=m%12;
+  return `${y} year${y===1?'':'s'}${r?` ${r} mo`:''}`;
+};
+const monthText=n=>new Date(Math.floor(n/12),n%12,1).toLocaleDateString('en-GB',{month:'short',year:'numeric'});
+const azCmp=(a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true});
+let statsInfo=[], fsQuery='', fsSort='az', cmpYear='';
+function bandSightings(){
+  const map=new Map();
+  for(const g of [...gigs].sort((a,b)=>a.start.localeCompare(b.start))){
+    g.bands.map(x=>x.trim()).filter(Boolean).forEach((b,i)=>{
+      const k=bKey(b), s={date:playDate(g,b)||g.start,g,idx:i}, e=map.get(k);
+      if(!e) map.set(k,{name:b,s:[s]});
+      else if(!e.s.some(x=>x.g===g)) e.s.push(s);
+    });
+  }
+  for(const e of map.values()) e.s.sort((a,b)=>a.date.localeCompare(b.date));
+  return map;
+}
+function fsHtml(){
+  const q=fsQuery.trim().toLowerCase();
+  const by={az:azCmp,times:(a,b)=>b.n-a.n,gap:(a,b)=>(b.gap??-1)-(a.gap??-1),first:(a,b)=>a.first.localeCompare(b.first),last:(a,b)=>b.last.localeCompare(a.last)}[fsSort]||azCmp;
+  const rows=statsInfo.filter(b=>!q||b.name.toLowerCase().includes(q)).sort((a,b)=>by(a,b)||azCmp(a,b));
+  if(!rows.length) return `<div class="sub">No band matching “${esc(fsQuery.trim())}”.</div>`;
+  return `<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr><th>Band</th><th>First seen</th><th>Last seen</th><th class="num">Times</th><th>Longest gap</th></tr></thead><tbody>${rows.map(b=>`<tr><td><button class="gl" data-band="${esc(b.name)}">${esc(b.name)}</button></td><td>${ld(b.first)}</td><td>${ld(b.last)}</td><td class="num">${b.n}</td><td>${b.gap===null?'—':spanText(b.gap)}</td></tr>`).join('')}</tbody></table></div><div class="sub" style="margin:8px 0 0">${rows.length} of ${statsInfo.length} bands</div>`;
+}
+function yearFigures(y){
+  const s=gigs.filter(g=>g.start.startsWith(y)), bands=new Set(), venues=new Set(), cities=new Set();
+  let days=0;
+  for(const g of s){
+    days+=dayCount(g);
+    for(const b of g.bands) bands.add(bKey(b));
+    if((g.venue||'').trim()) venues.add(bKey(g.venue)+'|'+bKey(g.city||''));
+    if((g.city||'').trim()) cities.add(bKey(g.city));
+  }
+  return {days,bands:bands.size,venues:venues.size,cities:cities.size};
+}
+function cmpHtml(){
+  const years=[...new Set(gigs.map(g=>g.start.slice(0,4)))].sort().reverse();
+  const y=years.includes(cmpYear)?cmpYear:(years.includes(period)?period:years[0]), prev=String(+y-1);
+  const a=yearFigures(y), b=yearFigures(prev);
+  const row=(label,x,z)=>{const d=x-z;return `<tr><td>${label}</td><td class="num"><b>${x}</b></td><td class="num">${z}</td><td class="num ${d>0?'good':''}">${d>0?'+':d<0?'−':''}${d===0?'same':Math.abs(d)}</td></tr>`;};
+  return `<div class="tblw"><table class="tbl"><thead><tr><th></th><th class="num">${y}</th><th class="num">${prev}</th><th class="num">Change</th></tr></thead><tbody>${row('Gigs',a.days,b.days)}${row('Bands seen',a.bands,b.bands)}${row('Venues',a.venues,b.venues)}${row('Cities',a.cities,b.cities)}</tbody></table></div>${b.days?'':`<div class="sub" style="margin:8px 0 0">No gigs logged in ${prev}.</div>`}`;
+}
+function extraStats(set,years){
+  const info=bandSightings();
+  statsInfo=[...info.values()].map(e=>{
+    let gap=null;
+    for(let i=1;i<e.s.length;i++){const d=dayNum(e.s[i].date)-dayNum(e.s[i-1].date); if(gap===null||d>gap) gap=d;}
+    return {name:e.name,first:e.s[0].date,last:e.s[e.s.length-1].date,n:e.s.length,gap};
+  });
+  /* new vs repeat */
+  const total=statsInfo.length, once=statsInfo.filter(b=>b.n===1).length, again=total-once;
+  const firstYear=new Map(); for(const b of statsInfo){const y=+b.first.slice(0,4); firstYear.set(y,(firstYear.get(y)||0)+1);}
+  const fy=[...firstYear.keys()], newItems=[];
+  if(fy.length) for(let y=Math.min(...fy);y<=Math.max(...fy);y++) newItems.push({l:'’'+String(y).slice(2),t:String(y),v:firstYear.get(y)||0});
+  const tile=(n,l)=>`<div class="stile"><b>${n}</b><span>${l}</span></div>`;
+  const newRepeat=`<div class="panel wide"><h3>New vs repeat bands</h3><div class="sub">All time. Bands seen at one gig, and bands seen again at another.</div>
+    <div class="tiles mini">${tile(once,'seen once')}${tile(again,'seen more than once')}${tile(total?Math.round(again/total*100)+'%':'0%','of your bands came back')}</div>
+    <div class="sub" style="margin:18px 0 6px">New bands discovered each year, counted the first time you saw them</div>${colChart(newItems,[])}</div>`;
+  /* support to headliner */
+  const up=[];
+  for(const e of info.values()){
+    const f=e.s[0];
+    if((f.g.eventName||'').trim()||f.idx===0) continue;
+    const hd=e.s.find(s=>!(s.g.eventName||'').trim()&&s.idx===0&&s.date>f.date);
+    if(hd) up.push({name:e.name,f,hd});
+  }
+  up.sort((a,b)=>a.hd.date.localeCompare(b.hd.date));
+  const at=g=>[g.venue,g.city].filter(Boolean).join(', ');
+  const supRows=up.length?`<div class="tblw" style="max-height:360px"><table class="tbl"><thead><tr><th>Band</th><th>First seen as support</th><th>First headlined</th><th>Time between</th></tr></thead><tbody>${up.map(u=>`<tr><td><button class="gl" data-band="${esc(u.name)}">${esc(u.name)}</button></td><td>${ld(u.f.date)}<br><span class="sub" style="margin:0">${esc(at(u.f.g))}, supporting ${esc(u.f.g.bands[0]||'')}</span></td><td>${ld(u.hd.date)}<br><span class="sub" style="margin:0">${esc(at(u.hd.g))}</span></td><td>${spanText(dayNum(u.hd.date)-dayNum(u.f.date))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="sub">No band has gone from support act to headliner in your log yet.</div>';
+  const supportPanel=`<div class="panel wide"><h3>Support to headliner</h3><div class="sub">All time. ${up.length} band${up.length===1?'':'s'} you first saw as a support act and later saw headlining. Festival gigs are left out.</div>${supRows}</div>`;
+  /* gaps and streaks */
+  const order=[...gigs].sort((a,b)=>a.start.localeCompare(b.start));
+  let best=null, endG=null;
+  for(const g of order){
+    if(endG){const d=dayNum(g.start)-dayNum(endG.end||endG.start); if(d>0&&(!best||d>best.d)) best={d,from:endG,to:g};}
+    if(!endG||(g.end||g.start)>(endG.end||endG.start)) endG=g;
+  }
+  const months=new Set(); for(const g of gigs) for(const d of dayList(g)) months.add(d.getFullYear()*12+d.getMonth());
+  const ms=[...months].sort((a,b)=>a-b); let run={len:0,end:0}, cur=0;
+  ms.forEach((m,i)=>{cur=i&&m===ms[i-1]+1?cur+1:1; if(cur>run.len) run={len:cur,end:m};});
+  const gapText=best?`<div class="big">${spanText(best.d)}</div><div class="sub">${best.d.toLocaleString('en-GB')} days between <b>${esc(titleOf(best.from))}</b> (${ld(best.from.end||best.from.start)}) and <b>${esc(titleOf(best.to))}</b> (${ld(best.to.start)})</div>`:'<div class="sub">Not enough gigs yet.</div>';
+  const runText=run.len?`<div class="big">${run.len} month${run.len===1?'':'s'} in a row</div><div class="sub">With at least one gig every month, from ${monthText(run.end-run.len+1)} to ${monthText(run.end)}</div>`:'<div class="sub">Not enough gigs yet.</div>';
+  const gapsPanel=`<div class="panel"><h3>Gaps and streaks</h3><div class="sub">All time</div><div class="hk2">Longest gap between gigs</div>${gapText}<div class="hk2" style="margin-top:14px">Longest run of months with a gig</div>${runText}</div>`;
+  /* day of the week */
+  const dow=new Array(7).fill(0); for(const g of set) for(const d of dayList(g)) dow[d.getDay()]++;
+  const dn=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'], dOrder=[1,2,3,4,5,6,0];
+  const dItems=dOrder.map(i=>({l:dn[i].slice(0,3),t:dn[i],v:dow[i]})), dMax=Math.max(...dow);
+  const dHi=dItems.map((x,i)=>x.v===dMax&&dMax>0?i:-1).filter(i=>i>=0);
+  const dayPanel=`<div class="panel"><h3>Day of the week</h3><div class="sub">${dMax?`Busiest: ${esc(dHi.map(i=>dItems[i].t).join(' and '))} (${dMax}). `:''}Gigs by day, ${period||'all time'}</div>${colChart(dItems,dHi)}</div>`;
+  /* festival totals */
+  const evs=new Map(), fb=new Set(); let fdays=0, fcount=0;
+  for(const g of set){
+    const nm=(g.eventName||'').trim(); if(!nm) continue;
+    const n=dayCount(g); fdays+=n; fcount++;
+    const e=evs.get(bKey(nm))||{name:nm,n:0,days:0,bands:new Set()}; e.n++; e.days+=n;
+    for(const b of g.bands){const k=bKey(b); e.bands.add(k); fb.add(k);}
+    evs.set(bKey(nm),e);
+  }
+  const evRows=[...evs.values()].sort((a,b)=>b.days-a.days||azCmp(a,b));
+  const festPanel=`<div class="panel"><h3>Festival totals</h3><div class="sub">Gigs with an event name, ${period||'all time'}</div>
+    ${fcount?`<div class="tiles mini">${tile(fdays,'festival days')}${tile(fcount,'festivals attended')}${tile(fb.size,'bands seen at them')}</div>
+    <div class="tblw" style="margin-top:14px;max-height:260px"><table class="tbl"><thead><tr><th>Event</th><th class="num">Times</th><th class="num">Days</th><th class="num">Bands</th></tr></thead><tbody>${evRows.map(e=>`<tr><td>${esc(e.name)}</td><td class="num">${e.n}</td><td class="num">${e.days}</td><td class="num">${e.bands.size}</td></tr>`).join('')}</tbody></table></div>`:'<div class="sub">No festivals or events in this period.</div>'}</div>`;
+  /* first and last seen */
+  const fsPanel=`<div class="panel wide"><h3>First and last seen</h3><div class="sub">All time. Each band's first and last gig, and the longest gap between two gigs. Select a band to see its gigs.</div>
+    <div class="fsbar"><input class="search" id="fsFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(fsQuery)}"><label class="sel">Sort by <select id="fsSort">${[['az','Name A-Z'],['times','Times seen'],['gap','Longest gap'],['first','First seen'],['last','Last seen']].map(([v,l])=>`<option value="${v}"${v===fsSort?' selected':''}>${l}</option>`).join('')}</select></label></div><div id="fsBody">${fsHtml()}</div></div>`;
+  /* year compared with last year */
+  const ycur=years.includes(cmpYear)?cmpYear:(years.includes(period)?period:years[0]);
+  const cmpPanel=`<div class="panel wide"><div class="shead" style="margin-bottom:8px"><div><h3>Year compared with last year</h3><div class="sub" style="margin:0">Gigs, bands, venues and cities side by side</div></div><select id="cmpYear" aria-label="Year to compare">${years.map(y=>`<option${y===ycur?' selected':''}>${y}</option>`).join('')}</select></div><div id="cmpBody">${cmpHtml()}</div></div>`;
+  return newRepeat+supportPanel+gapsPanel+dayPanel+festPanel+fsPanel+cmpPanel;
+}
+$('statsView').addEventListener('input',e=>{if(e.target.id==='fsFind'){fsQuery=e.target.value;$('fsBody').innerHTML=fsHtml();}});
+$('statsView').addEventListener('change',e=>{
+  if(e.target.id==='fsSort'){fsSort=e.target.value;$('fsBody').innerHTML=fsHtml();}
+  if(e.target.id==='cmpYear'){cmpYear=e.target.value;$('cmpBody').innerHTML=cmpHtml();}
+});
+
 function renderStats(){
   const years=[...new Set(gigs.map(g=>g.start.slice(0,4)))].sort().reverse();
   if(period&&!years.includes(period)) period='';
@@ -610,6 +775,7 @@ function renderStats(){
       <div class="panel"><h3>Top cities</h3><div class="sub">Gigs in each city</div>${rankHtml(topN(cities,10),false)}</div>
       <div class="panel wide"><h3>Gigs per year</h3><div class="sub">All years${period?`, with ${period} highlighted`:''}</div>${colChart(yItems,yItems.map((x,i)=>x.t===period?i:-1).filter(i=>i>=0))}</div>
       <div class="panel wide"><h3>Busiest months</h3><div class="sub">${busiest?`Busiest: ${esc(busiest)}. `:''}Gigs by month of the year, ${period||'all years'}</div>${colChart(mItems,mHi)}</div>
+      ${extraStats(set,years)}
     </div>`;
 }
 $('statsView').addEventListener('click',e=>{
@@ -619,7 +785,7 @@ $('statsView').addEventListener('click',e=>{
 });
 $('statsView').addEventListener('input',e=>{if(e.target.id==='bandFind'){bandQuery=e.target.value;$('bandList').innerHTML=bandListHtml();}});
 $('statsView').addEventListener('change',e=>{if(e.target.id==='periodSel'){period=e.target.value;render();}});
-document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t){ if(t.dataset.tab==='gigs'){bandKey=null;bandName='';eventKey=null;eventNm='';} go(t.dataset.tab); }});
+document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t){ if(t.dataset.tab==='gigs'){bandKey=null;bandName='';eventKey=null;eventNm='';venueKey=null;venueNm='';} go(t.dataset.tab); }});
 function route(){view=VIEWS[location.hash]||'gigs';render();}
 function go(name){
   if(location.hash==='#'+name||(name==='gigs'&&!location.hash)){view=name;render();}
@@ -707,6 +873,50 @@ $('festivalsView').addEventListener('click',e=>{
   if(l&&!l.disabled){const t=document.getElementById('F-'+l.dataset.letter); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:'smooth',block:'start'});}
 });
 
+/* ---------- venues tab ---------- */
+let venueList=[], venueQuery='';
+function renderVenues(){
+  const map=new Map();
+  for(const g of gigs){
+    const v=(g.venue||'').trim(); if(!v) continue;
+    const c=(g.city||'').trim(), k=bKey(v)+'|'+bKey(c);
+    const e=map.get(k)||{key:k,venue:v,city:c,n:0}; e.n++; map.set(k,e);
+  }
+  const sameName=new Map();
+  for(const e of map.values()) sameName.set(bKey(e.venue),(sameName.get(bKey(e.venue))||0)+1);
+  venueList=[...map.values()].map(e=>({...e,name:sameName.get(bKey(e.venue))>1&&e.city?`${e.venue}, ${e.city}`:e.venue}))
+    .sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true}));
+  if(!venueList.length){$('venuesView').innerHTML=`<div class="empty"><b>No venues yet</b>${loaded?'Venues appear here once your gigs have a venue.':'Loading…'}</div>`;return;}
+  const had=document.activeElement&&document.activeElement.id==='venueFind';
+  $('venuesView').innerHTML=`<div class="ahead"><div><h2>Every venue, A-Z · <span id="venueTotal"></span></h2><p class="asub">Number of gigs at each venue in brackets. Tap a venue to see those gigs. Sorted ignoring a leading “The”.</p></div><input class="search" id="venueFind" type="search" placeholder="Find a venue…" aria-label="Find a venue" value="${esc(venueQuery)}"></div><div id="venueJump"></div><div id="venueBody"></div>`;
+  fillVenues();
+  if(had){const f=$('venueFind'); f.focus(); if(f.setSelectionRange) f.setSelectionRange(f.value.length,f.value.length);}
+}
+function fillVenues(){
+  const q=venueQuery.trim().toLowerCase();
+  const list=q?venueList.filter(e=>e.name.toLowerCase().includes(q)||e.city.toLowerCase().includes(q)):venueList;
+  $('venueTotal').textContent=q?`${list.length} of ${venueList.length}`:venueList.length;
+  const letterOf=n=>{const c=sortName(n).charAt(0).toUpperCase();return /[A-Z]/.test(c)?c:'#';};
+  const groups=new Map();
+  for(const e of list){const L=letterOf(e.name); if(!groups.has(L)) groups.set(L,[]); groups.get(L).push(e);}
+  const letters=['#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+  $('venueJump').innerHTML=`<div class="jump" role="navigation" aria-label="Jump to letter">${letters.map(L=>`<button data-letter="${L==='#'?'num':L}"${groups.has(L)?'':' disabled'}>${L}</button>`).join('')}</div>`;
+  if(!list.length){$('venueBody').innerHTML=`<div class="empty"><b>No match</b>No venue matching “${esc(venueQuery.trim())}”.</div>`;return;}
+  let html='';
+  for(const L of letters){
+    const items=groups.get(L); if(!items) continue;
+    html+=`<section class="letter" id="V-${L==='#'?'num':L}"><h3 class="lh">${L}</h3><div class="blist">${items.map(e=>`<button class="bn" data-venue="${esc(e.key)}" data-vname="${esc(e.name)}" title="See every gig at ${esc(e.name)}"><span class="nm">${esc(e.name)}</span> <span class="bc">(${e.n})</span></button>`).join('')}</div></section>`;
+  }
+  $('venueBody').innerHTML=html;
+}
+$('venuesView').addEventListener('input',e=>{if(e.target.id==='venueFind'){venueQuery=e.target.value;fillVenues();}});
+$('venuesView').addEventListener('click',e=>{
+  const v=e.target.closest('[data-venue]');
+  if(v){venueKey=v.dataset.venue;venueNm=v.dataset.vname;bandKey=null;bandName='';eventKey=null;eventNm='';yearSel='';$('search').value='';go('gigs');window.scrollTo(0,0);return;}
+  const l=e.target.closest('[data-letter]');
+  if(l&&!l.disabled){const t=document.getElementById('V-'+l.dataset.letter); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:'smooth',block:'start'});}
+});
+
 function openTile(id){
   const g=gigs.find(x=>x.id===id); if(!g) return;
   const facts=[['Venue',g.venue],['City',g.city],['Price',g.price!=null&&g.price!==''?money(g.price):'']].filter(x=>x[1]);
@@ -742,7 +952,7 @@ $('list').addEventListener('click',e=>{
   if(yh){const y=yh.parentElement.dataset.year; collapsed.has(y)?collapsed.delete(y):collapsed.add(y); render(); return;}
   const card=e.target.closest('.card'); if(card) openTile(card.dataset.id);
 });
-$('filterBanner').addEventListener('click',e=>{if(e.target.closest('[data-clear]')){bandKey=null;bandName='';eventKey=null;eventNm='';render();}});
+$('filterBanner').addEventListener('click',e=>{if(e.target.closest('[data-clear]')){bandKey=null;bandName='';eventKey=null;eventNm='';venueKey=null;venueNm='';render();}});
 $('yearSel').onchange=e=>{yearSel=e.target.value;render();};
 $('expandAll').onclick=()=>{collapsed.clear();render();};
 $('collapseAll').onclick=()=>{gigs.forEach(g=>collapsed.add(g.start.slice(0,4)));render();};
@@ -1056,9 +1266,10 @@ const EVENT_DAYS={
     '2008-08-23':['Rage Against The Machine','Queens Of The Stone Age','The Enemy','Biffy Clyro','Serj Tankian','Blood Red Shoes','Fighting With Wire','Goldfinger'],
     '2008-08-24':['Editors','The Subways']}
 };
+const loose=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^the\s+/,'').replace(/[^a-z0-9]/g,'');
 function playDate(g,band){
   const days=EVENT_DAYS[g.start+'|'+bKey(g.eventName||'')];
-  if(days) for(const [d,list] of Object.entries(days)) if(list.some(x=>bKey(x)===bKey(band))) return d;
+  if(days) for(const [d,list] of Object.entries(days)) if(list.some(x=>loose(x)===loose(band))) return d;
   return null;
 }
 $('csvBtn').onclick=async()=>{
