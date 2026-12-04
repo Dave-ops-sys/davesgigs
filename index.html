@@ -671,10 +671,18 @@ function bandSightings(){
   for(const e of map.values()) e.s.sort((a,b)=>a.date.localeCompare(b.date));
   return map;
 }
-function fsHtml(){
+function fsRows(){
   const q=fsQuery.trim().toLowerCase();
   const by={az:azCmp,times:(a,b)=>b.n-a.n,gap:(a,b)=>(b.gap??-1)-(a.gap??-1),first:(a,b)=>a.first.localeCompare(b.first),last:(a,b)=>b.last.localeCompare(a.last)}[fsSort]||azCmp;
-  const rows=statsInfo.filter(b=>!q||b.name.toLowerCase().includes(q)).sort((a,b)=>by(a,b)||azCmp(a,b));
+  return statsInfo.filter(b=>!q||b.name.toLowerCase().includes(q)).sort((a,b)=>by(a,b)||azCmp(a,b));
+}
+function spRows(){
+  const q=spQuery.trim().toLowerCase();
+  const by={hd:(a,b)=>a.hd.date.localeCompare(b.hd.date),az:azCmp,between:(a,b)=>b.between-a.between,first:(a,b)=>a.f.date.localeCompare(b.f.date)}[spSort]||azCmp;
+  return statsSup.filter(u=>(spFest||u.kind==='support')&&(!q||u.name.toLowerCase().includes(q))).sort((a,b)=>by(a,b)||azCmp(a,b));
+}
+function fsHtml(){
+  const rows=fsRows();
   if(!rows.length) return `<div class="sub">No band matching “${esc(fsQuery.trim())}”.</div>`;
   return `<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr><th>Band</th><th>First seen</th><th>Last seen</th><th class="num">Times</th><th>Longest gap</th></tr></thead><tbody>${rows.map(b=>`<tr><td><button class="gl" data-band="${esc(b.name)}">${esc(b.name)}</button></td><td>${ld(b.first)}</td><td>${ld(b.last)}</td><td class="num">${b.n}</td><td>${b.gap===null?'—':spanText(b.gap)}</td></tr>`).join('')}</tbody></table></div><div class="sub" style="margin:8px 0 0">${rows.length} of ${statsInfo.length} bands</div>`;
 }
@@ -718,8 +726,7 @@ function lineChart(items,hi){
 const nameCmp=(a,b)=>sortName(a).localeCompare(sortName(b),'en',{sensitivity:'base',numeric:true});
 function spHtml(){
   const q=spQuery.trim().toLowerCase();
-  const by={hd:(a,b)=>a.hd.date.localeCompare(b.hd.date),az:azCmp,between:(a,b)=>b.between-a.between,first:(a,b)=>a.f.date.localeCompare(b.f.date)}[spSort]||azCmp;
-  const rows=statsSup.filter(u=>(spFest||u.kind==='support')&&(!q||u.name.toLowerCase().includes(q))).sort((a,b)=>by(a,b)||azCmp(a,b));
+  const rows=spRows();
   if(!rows.length) return `<div class="sub">${q?`No band matching “${esc(spQuery.trim())}”.`:'No bands to show yet.'}</div>`;
   const at=g=>[g.venue,g.city].filter(Boolean).join(', ');
   return `<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr><th>Band</th><th>First seen</th><th>First headlined</th><th>Time between</th></tr></thead><tbody>${rows.map(u=>`<tr><td><button class="gl" data-band="${esc(u.name)}">${esc(u.name)}</button></td><td>${ld(u.f.date)}<br><span class="sub" style="margin:0">${u.kind==='support'?`${esc(at(u.f.g))}, supporting ${esc(u.f.g.bands[0]||'')}`:`${esc(u.f.g.eventName)} ${u.f.g.start.slice(0,4)}, festival`}</span></td><td>${ld(u.hd.date)}<br><span class="sub" style="margin:0">${esc(at(u.hd.g))}</span></td><td>${spanText(u.between)}</td></tr>`).join('')}</tbody></table></div><div class="sub" style="margin:8px 0 0">${rows.length} of ${statsSup.length} bands</div>`;
@@ -757,7 +764,7 @@ function extraStats(set,years){
     if(hd) statsSup.push({name:e.name,f,hd,kind:fest?'festival':'support',between:dayNum(hd.date)-dayNum(f.date)});
   }
   const supportPanel=`<div class="panel wide"><h3>Support to headliner</h3><div class="sub">All time. Bands you first saw as a support act, or at a festival, and later saw headlining a gig of their own. Scroll for the full list, and select a band to see its gigs.</div>
-    <div class="fsbar"><input class="search" id="spFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(spQuery)}"><label class="sel">Sort by <select id="spSort">${[['hd','First headlined'],['az','Name A-Z'],['between','Longest time between'],['first','First seen']].map(([v,l])=>`<option value="${v}"${v===spSort?' selected':''}>${l}</option>`).join('')}</select></label><label class="check" style="font-size:14px"><input type="checkbox" id="spFest"${spFest?' checked':''}> Include bands first seen at festivals</label></div><div id="spBody">${spHtml()}</div></div>`;
+    <div class="fsbar"><input class="search" id="spFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(spQuery)}"><label class="sel">Sort by <select id="spSort">${[['hd','First headlined'],['az','Name A-Z'],['between','Longest time between'],['first','First seen']].map(([v,l])=>`<option value="${v}"${v===spSort?' selected':''}>${l}</option>`).join('')}</select></label><label class="check" style="font-size:14px"><input type="checkbox" id="spFest"${spFest?' checked':''}> Include bands first seen at festivals</label><button class="btn small" id="spCsv" type="button" title="Exports the rows currently shown">Export CSV</button></div><div id="spBody">${spHtml()}</div></div>`;
   /* venues: first and last visited, and the bands seen there */
   const vmap=new Map();
   for(const g of gigs){
@@ -821,7 +828,7 @@ function extraStats(set,years){
   }
   /* first and last seen */
   const fsPanel=`<div class="panel wide"><h3>First and last seen</h3><div class="sub">All time. Each band's first and last gig, and the longest gap between two gigs. Select a band to see its gigs.</div>
-    <div class="fsbar"><input class="search" id="fsFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(fsQuery)}"><label class="sel">Sort by <select id="fsSort">${[['az','Name A-Z'],['times','Times seen'],['gap','Longest gap'],['first','First seen'],['last','Last seen']].map(([v,l])=>`<option value="${v}"${v===fsSort?' selected':''}>${l}</option>`).join('')}</select></label></div><div id="fsBody">${fsHtml()}</div></div>`;
+    <div class="fsbar"><input class="search" id="fsFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(fsQuery)}"><label class="sel">Sort by <select id="fsSort">${[['az','Name A-Z'],['times','Times seen'],['gap','Longest gap'],['first','First seen'],['last','Last seen']].map(([v,l])=>`<option value="${v}"${v===fsSort?' selected':''}>${l}</option>`).join('')}</select></label><button class="btn small" id="fsCsv" type="button" title="Exports the rows currently shown">Export CSV</button></div><div id="fsBody">${fsHtml()}</div></div>`;
   /* year compared with last year */
   const ycur=years.includes(cmpYear)?cmpYear:(years.includes(period)?period:years[0]);
   const cmpPanel=`<div class="panel wide"><div class="shead" style="margin-bottom:8px"><div><h3>Year compared with last year</h3><div class="sub" style="margin:0">Gigs, bands, venues and cities side by side</div></div><select id="cmpYear" aria-label="Year to compare">${years.map(y=>`<option${y===ycur?' selected':''}>${y}</option>`).join('')}</select></div><div id="cmpBody">${cmpHtml()}</div></div>`;
@@ -842,6 +849,29 @@ $('statsView').addEventListener('change',e=>{
   if(e.target.id==='spFest'){spFest=e.target.checked;$('spBody').innerHTML=spHtml();}
   if(e.target.id==='vnSort'){vnSort=e.target.value;$('vnBody').innerHTML=venHtml();}
   if(e.target.id==='cmpYear'){cmpYear=e.target.value;$('cmpBody').innerHTML=cmpHtml();}
+});
+
+/* ---------- CSV export for the two stats tables (exports the rows currently shown) ---------- */
+async function saveCsv(filename,rows){
+  const text='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+  await saveBlob(filename,new Blob([text],{type:'text/csv;charset=utf-8'}));
+}
+$('statsView').addEventListener('click',async e=>{
+  const b=e.target.closest('#fsCsv,#spCsv'); if(!b) return;
+  const label='Export CSV'; b.disabled=true;
+  try{
+    if(b.id==='fsCsv'){
+      await saveCsv('first-and-last-seen.csv',[['Band','First seen','Last seen','Times seen','Longest gap (days)','Longest gap'],
+        ...fsRows().map(r=>[r.name,r.first,r.last,r.n,r.gap===null?'':r.gap,r.gap===null?'':spanText(r.gap)])]);
+    }else{
+      await saveCsv('support-to-headliner.csv',[['Band','First seen','First seen as','Supporting or event','First seen venue','First seen city','First headlined','Headlined venue','Headlined city','Time between (days)','Time between'],
+        ...spRows().map(u=>[u.name,u.f.date,u.kind==='support'?'Support':'Festival',u.kind==='support'?(u.f.g.bands[0]||''):`${u.f.g.eventName} ${u.f.g.start.slice(0,4)}`,u.f.g.venue||'',u.f.g.city||'',u.hd.date,u.hd.g.venue||'',u.hd.g.city||'',u.between,spanText(u.between)])]);
+    }
+    b.textContent='Exported ✓';
+  }catch(x){
+    b.textContent=(x&&(x.message==='declined'||x.code==='declined'))?label:'Export failed';
+  }
+  b.disabled=false; setTimeout(()=>{b.textContent=label;},2500);
 });
 
 function renderStats(){
