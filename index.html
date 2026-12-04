@@ -151,6 +151,24 @@ textarea{min-height:84px;resize:vertical}
 .bandcell{max-height:96px;overflow-y:auto;white-space:normal;width:440px;max-width:60vw;font-size:13px;line-height:1.45;padding-right:6px}
 .bandcell b{color:var(--accent)}
 .bandcell mark{background:#d7f0df;color:inherit;border-radius:3px;padding:0 2px}
+.covhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:6px 0 4px}
+.covfacts{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:14px;color:var(--muted);margin-bottom:14px}
+.covfacts b{color:var(--ink)}
+.cvwrap{overflow-x:auto}
+.cvgrid{min-width:660px}
+.cvrow{display:grid;grid-template-columns:38px repeat(31,minmax(0,1fr)) 52px;gap:3px;align-items:center;margin-bottom:3px}
+.cm{font-size:13px;font-weight:600;color:var(--muted)}
+.cc{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.cv{display:inline-block;aspect-ratio:1;border:0;border-radius:4px;background:var(--line);padding:0;font:700 11px var(--body);color:#fff;cursor:pointer;min-width:0;vertical-align:middle}
+.cv.none{background:none;cursor:default}
+.cv.l1{background:#bfe5cb;color:var(--ink)}
+.cv.l2{background:#6cc287;color:#0b3d1e}
+.cv.l3{background:var(--accent);color:#fff}
+.cv:hover:not(.none),.cv.on{outline:2px solid var(--ink);outline-offset:1px}
+.cvleg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px;color:var(--muted);margin-top:10px}
+.cvleg .cv{width:20px;height:20px;cursor:default;margin-left:10px}
+.cvleg .cv:first-child{margin-left:0}
+.cvinfo{margin-top:12px;font-size:15px;min-height:1.5em}
 .lc{overflow-x:auto}
 .lc svg{display:block;width:100%;min-width:640px;height:auto}
 .lc text{font-family:var(--body)}
@@ -739,6 +757,54 @@ function venHtml(){
   const hit=b=>q&&b.toLowerCase().includes(q)?`<mark>${esc(b)}</mark>`:esc(b);
   return `<div class="tblw" style="max-height:480px"><table class="tbl"><thead><tr><th>Venue</th><th>First visited</th><th>Last visited</th><th class="num">Gigs</th><th>Bands seen there</th></tr></thead><tbody>${rows.map(v=>`<tr><td><button class="gl" data-venue="${esc(v.key)}" data-vname="${esc(v.name)}">${esc(v.name)}</button>${v.city?`<br><span class="sub" style="margin:0">${esc(v.city)}</span>`:''}</td><td>${ld(v.first)}</td><td>${ld(v.last)}</td><td class="num">${v.n}</td><td><div class="bandcell"><b>${v.bandList.length} band${v.bandList.length===1?'':'s'}</b>: ${v.bandList.map(hit).join(', ')}</div></td></tr>`).join('')}</tbody></table></div><div class="sub" style="margin:8px 0 0">${rows.length} of ${statsVenues.length} venues</div>`;
 }
+/* ---------- calendar coverage: which of the 365 dates of the year have had a gig, in any year ---------- */
+const MON3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], DIM=[31,29,31,30,31,30,31,31,30,31,30,31];
+let covMap=new Map();
+const mdKey=(m,d)=>String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+function covInfoHtml(k){
+  const [m,d]=k.split('-').map(Number), list=(covMap.get(k)||[]).slice().sort((a,b)=>a.y-b.y||a.g.start.localeCompare(b.g.start));
+  if(!list.length) return `<b>${d} ${MON3[m-1]}</b>: no gig on this date yet.`;
+  return `<b>${d} ${MON3[m-1]}</b>: ${list.map(x=>`${x.y} (${esc(titleOf(x.g))}${x.g.venue?', '+esc(x.g.venue):''})`).join(' · ')}`;
+}
+function coveragePanel(){
+  covMap=new Map();
+  for(const g of gigs) for(const d of dayList(g)){
+    const k=mdKey(d.getMonth(),d.getDate()), e=covMap.get(k)||[]; e.push({y:d.getFullYear(),g}); covMap.set(k,e);
+  }
+  const yearsOn=k=>new Set((covMap.get(k)||[]).map(x=>x.y)).size;
+  let covered=0, best=0; const rows=[], runs=[]; let run=null, topN=0;
+  MON3.forEach((mn,mi)=>{
+    let cells='', cnt=0;
+    for(let d=1;d<=31;d++){
+      if(d>DIM[mi]){cells+='<span class="cv none"></span>';continue;}
+      const k=mdKey(mi,d), n=yearsOn(k), leap=k==='02-29';
+      if(n&&!leap){covered++;cnt++;}
+      if(!leap){
+        if(!n){ if(!run) run={s:k,len:0}; run.len++; run.e=k; }
+        else { if(run) runs.push(run); run=null; }
+        if(n>topN) topN=n;
+      }
+      cells+=`<button type="button" class="cv l${Math.min(n,3)}" data-md="${k}" title="${d} ${mn}: ${n?n+' year'+(n===1?'':'s'):'no gig yet'}" aria-label="${d} ${mn}, ${n?n+' year'+(n===1?'':'s'):'no gig yet'}">${n>1?n:''}</button>`;
+    }
+    rows.push(`<div class="cvrow"><span class="cm">${mn}</span>${cells}<span class="cc">${cnt}/${mi===1?28:DIM[mi]}</span></div>`);
+  });
+  if(run) runs.push(run);
+  const gap=runs.sort((a,b)=>b.len-a.len)[0];
+  const lbl=k=>{const [m,d]=k.split('-').map(Number);return `${d} ${MON3[m-1]}`;};
+  const tops=[]; for(let m=0;m<12;m++) for(let d=1;d<=DIM[m];d++){const k=mdKey(m,d); if(k!=='02-29'&&topN>1&&yearsOn(k)===topN) tops.push(lbl(k));}
+  const pct=Math.round(covered/365*100);
+  return `<div class="panel wide"><h3>Calendar coverage</h3><div class="sub">Every date of the year you have been to a gig on, in any year. Each day of a multi-day event counts. Select a day to see which gigs.</div>
+    <div class="covhead"><div class="big">${covered} of 365 days</div><div class="sub" style="margin:0">${pct}% of the calendar${covMap.has('02-29')?', plus 29 Feb':''}. ${365-covered} dates still to go.</div></div>
+    <div class="covfacts">${topN>1?`<span><b>Most repeated date${tops.length>1?'s':''}:</b> ${esc(tops.slice(0,3).join(', '))}${tops.length>3?` +${tops.length-3} more`:''} (${topN} different years)</span>`:''}${gap?`<span><b>Longest stretch with no gig:</b> ${gap.len} day${gap.len===1?'':'s'}, ${lbl(gap.s)} to ${lbl(gap.e)}</span>`:''}</div>
+    <div class="cvwrap"><div class="cvgrid">${rows.join('')}</div></div>
+    <div class="cvleg"><span class="cv l0"></span>none <span class="cv l1"></span>1 year <span class="cv l2">2</span>2 years <span class="cv l3">3</span>3 or more</div>
+    <div class="cvinfo" id="covInfo">Select a day to see the gigs you went to on that date.</div></div>`;
+}
+$('statsView').addEventListener('click',e=>{
+  const c=e.target.closest('[data-md]'); if(!c) return;
+  document.querySelectorAll('.cv.on').forEach(x=>x.classList.remove('on'));
+  c.classList.add('on'); $('covInfo').innerHTML=covInfoHtml(c.dataset.md);
+});
 function extraStats(set,years){
   const info=bandSightings();
   statsInfo=[...info.values()].map(e=>{
@@ -832,7 +898,7 @@ function extraStats(set,years){
   /* year compared with last year */
   const ycur=years.includes(cmpYear)?cmpYear:(years.includes(period)?period:years[0]);
   const cmpPanel=`<div class="panel wide"><div class="shead" style="margin-bottom:8px"><div><h3>Year compared with last year</h3><div class="sub" style="margin:0">Gigs, bands, venues and cities side by side</div></div><select id="cmpYear" aria-label="Year to compare">${years.map(y=>`<option${y===ycur?' selected':''}>${y}</option>`).join('')}</select></div><div id="cmpBody">${cmpHtml()}</div></div>`;
-  return newRepeat+supportPanel+gapsPanel+dayPanel+festPanel+dlPanel+fsPanel+venPanel+cmpPanel;
+  return newRepeat+supportPanel+gapsPanel+dayPanel+coveragePanel()+festPanel+dlPanel+fsPanel+venPanel+cmpPanel;
 }
 $('statsView').addEventListener('input',e=>{
   if(e.target.id==='fsFind'){fsQuery=e.target.value;$('fsBody').innerHTML=fsHtml();}
