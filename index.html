@@ -827,6 +827,21 @@ $('statsView').addEventListener('click',e=>{
   const box=$('covInfo'); if(box.scrollIntoView) box.scrollIntoView({block:'nearest',behavior:'smooth'});
 });
 $('statsView').addEventListener('click',e=>{const card=e.target.closest('#covInfo .card[data-id]'); if(card) openTile(card.dataset.id);});
+function eventYearPanel(title,test){
+  const byYear=new Map(), all=new Set(); let count=0;
+  for(const g of gigs){
+    if(!test.test((g.eventName||'').trim())) continue;
+    count++;
+    const y=+g.start.slice(0,4), s=byYear.get(y)||new Set();
+    for(const b of g.bands.map(x=>x.trim()).filter(Boolean)){s.add(bKey(b)); all.add(bKey(b));}
+    byYear.set(y,s);
+  }
+  if(!count) return '';
+  const ys=[...byYear.keys()], items=[];
+  for(let y=Math.min(...ys);y<=Math.max(...ys);y++) items.push({l:'’'+String(y).slice(2),t:String(y),v:byYear.has(y)?byYear.get(y).size:0});
+  const mx=Math.max(...items.map(x=>x.v)), attended=items.filter(x=>x.v).length;
+  return `<div class="panel wide"><h3>Bands seen at ${esc(title)}</h3><div class="sub">${attended} year${attended===1?'':'s'} attended, ${all.size} different bands in total. Most in one year: ${mx}. The scale does not start at zero, so the ups and downs are easier to see.</div><div class="lc">${lineChart(items,items.map((x,i)=>x.v===mx?i:-1).filter(i=>i>=0))}</div></div>`;
+}
 function extraStats(set,years){
   const info=bandSightings();
   statsInfo=[...info.values()].map(e=>{
@@ -898,22 +913,8 @@ function extraStats(set,years){
   const festPanel=`<div class="panel"><h3>Festival totals</h3><div class="sub">Gigs with an event name, ${period||'all time'}</div>
     ${fcount?`<div class="tiles mini">${tile(fdays,'festival days')}${tile(fcount,'festivals attended')}${tile(fb.size,'bands seen at them')}</div>
     <div class="tblw" style="margin-top:14px;max-height:260px"><table class="tbl"><thead><tr><th>Event</th><th class="num">Times</th><th class="num">Days</th><th class="num">Bands</th></tr></thead><tbody>${evRows.map(e=>`<tr><td>${esc(e.name)}</td><td class="num">${e.n}</td><td class="num">${e.days}</td><td class="num">${e.bands.size}</td></tr>`).join('')}</tbody></table></div>`:'<div class="sub">No festivals or events in this period.</div>'}</div>`;
-  /* Download Festival: bands seen each year */
-  const dlYears=new Map(), dlAll=new Set(); let dlCount=0;
-  for(const g of gigs){
-    if(!/^download\b/i.test((g.eventName||'').trim())) continue;
-    dlCount++;
-    const y=+g.start.slice(0,4), s=dlYears.get(y)||new Set();
-    for(const b of g.bands.map(x=>x.trim()).filter(Boolean)){s.add(bKey(b)); dlAll.add(bKey(b));}
-    dlYears.set(y,s);
-  }
-  let dlPanel='';
-  if(dlCount){
-    const ys=[...dlYears.keys()], dlItems=[];
-    for(let y=Math.min(...ys);y<=Math.max(...ys);y++) dlItems.push({l:'’'+String(y).slice(2),t:String(y),v:dlYears.has(y)?dlYears.get(y).size:0});
-    const dMaxV=Math.max(...dlItems.map(x=>x.v));
-    dlPanel=`<div class="panel wide"><h3>Bands seen at Download Festival</h3><div class="sub">${dlItems.filter(x=>x.v).length} year${dlItems.filter(x=>x.v).length===1?'':'s'} attended, ${dlAll.size} different bands in total. Most in one year: ${dMaxV}. The scale does not start at zero, so the ups and downs are easier to see.</div><div class="lc">${lineChart(dlItems,dlItems.map((x,i)=>x.v===dMaxV?i:-1).filter(i=>i>=0))}</div></div>`;
-  }
+  /* festivals: bands seen each year, as a line graph */
+  const dlPanel=eventYearPanel('Download Festival',/^download\b/i)+eventYearPanel('Sonisphere',/^sonisphere\b/i)+eventYearPanel('Leeds Festival',/^leeds\b/i);
   /* first and last seen */
   const fsPanel=`<div class="panel wide"><h3>First and last seen</h3><div class="sub">All time. Each band's first and last gig, and the longest gap between two gigs. Select a band to see its gigs.</div>
     <div class="fsbar"><input class="search" id="fsFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(fsQuery)}"><label class="sel">Sort by <select id="fsSort">${[['az','Name A-Z'],['times','Times seen'],['gap','Longest gap'],['first','First seen'],['last','Last seen']].map(([v,l])=>`<option value="${v}"${v===fsSort?' selected':''}>${l}</option>`).join('')}</select></label><button class="btn small" id="fsCsv" type="button" title="Exports the rows currently shown">Export CSV</button></div><div id="fsBody">${fsHtml()}</div></div>`;
