@@ -168,7 +168,12 @@ textarea{min-height:84px;resize:vertical}
 .cvleg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px;color:var(--muted);margin-top:10px}
 .cvleg .cv{width:20px;height:20px;cursor:default;margin-left:10px}
 .cvleg .cv:first-child{margin-left:0}
-.cvinfo{margin-top:12px;font-size:15px;min-height:1.5em}
+.cvinfo{margin-top:14px;font-size:15px;min-height:1.5em}
+.covday{font:700 20px/1.2 var(--body);margin:8px 0 4px}
+.covday b{font-weight:700}
+.covlist .card{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 4px}
+.covlist .card:hover{background:var(--card);border-color:var(--line)}
+.covlist .card:last-child{border-bottom:0}
 .lc{overflow-x:auto}
 .lc svg{display:block;width:100%;min-width:640px;height:auto}
 .lc text{font-family:var(--body)}
@@ -763,8 +768,14 @@ let covMap=new Map();
 const mdKey=(m,d)=>String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
 function covInfoHtml(k){
   const [m,d]=k.split('-').map(Number), list=(covMap.get(k)||[]).slice().sort((a,b)=>a.y-b.y||a.g.start.localeCompare(b.g.start));
-  if(!list.length) return `<b>${d} ${MON3[m-1]}</b>: no gig on this date yet.`;
-  return `<b>${d} ${MON3[m-1]}</b>: ${list.map(x=>`${x.y} (${esc(titleOf(x.g))}${x.g.venue?', '+esc(x.g.venue):''})`).join(' · ')}`;
+  if(!list.length) return `<div class="covday"><b>${d} ${MON3[m-1]}</b> · no gigs on this date yet</div>`;
+  return `<div class="covday"><b>${d} ${MON3[m-1]}</b> · ${list.length} gig${list.length===1?'':'s'}</div><div class="covlist">${list.map(x=>{
+    const g=x.g, sub=subOf(g);
+    return `<button class="card" data-id="${esc(g.id)}">
+      <div class="tk${g.ticket?'':' none'}">${g.ticket?`<img src="${esc(src(g.ticket))}" alt="Ticket for ${esc(titleOf(g))}">`:''}</div>
+      <div class="dt"><div class="d">${d}</div><div class="m">${MON3[m-1]} ${x.y}</div></div>
+      <div class="main"><div class="tt">${esc(titleOf(g))}</div>${sub?`<div class="st">${esc(sub)}</div>`:''}</div>
+    </button>`;}).join('')}</div>`;
 }
 function coveragePanel(){
   covMap=new Map();
@@ -804,7 +815,9 @@ $('statsView').addEventListener('click',e=>{
   const c=e.target.closest('[data-md]'); if(!c) return;
   document.querySelectorAll('.cv.on').forEach(x=>x.classList.remove('on'));
   c.classList.add('on'); $('covInfo').innerHTML=covInfoHtml(c.dataset.md);
+  const box=$('covInfo'); if(box.scrollIntoView) box.scrollIntoView({block:'nearest',behavior:'smooth'});
 });
+$('statsView').addEventListener('click',e=>{const card=e.target.closest('#covInfo .card[data-id]'); if(card) openTile(card.dataset.id);});
 function extraStats(set,years){
   const info=bandSightings();
   statsInfo=[...info.values()].map(e=>{
