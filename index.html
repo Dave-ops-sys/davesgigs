@@ -884,6 +884,23 @@ function milestonesPanel(){
     <div class="mh" style="margin-top:18px">Festivals</div><div class="sub" style="margin:0 0 6px">Gigs with an event name, counted once each. Next up: the ${ordinal(nextFest)} festival, ${nextFest-fn} to go.</div><div class="mlist">${festRows||'<div class="sub">No festivals logged yet.</div>'}</div></div>`;
 }
 $('statsView').addEventListener('click',e=>{const m=e.target.closest('[data-msid]'); if(m) openTile(m.dataset.msid);});
+let gapYear='';
+function gapsHtml(){
+  const pool=gapYear?gigs.filter(g=>g.start.startsWith(gapYear)):gigs;
+  const order=[...pool].sort((a,b)=>a.start.localeCompare(b.start));
+  let best=null, endG=null;
+  for(const g of order){
+    if(endG){const d=dayNum(g.start)-dayNum(endG.end||endG.start); if(d>0&&(!best||d>best.d)) best={d,from:endG,to:g};}
+    if(!endG||(g.end||g.start)>(endG.end||endG.start)) endG=g;
+  }
+  const months=new Set(); for(const g of pool) for(const d of dayList(g)) if(!gapYear||d.getFullYear()===+gapYear) months.add(d.getFullYear()*12+d.getMonth());
+  const ms=[...months].sort((a,b)=>a-b); let run={len:0,end:0}, cur=0;
+  ms.forEach((m,i)=>{cur=i&&m===ms[i-1]+1?cur+1:1; if(cur>run.len) run={len:cur,end:m};});
+  const none=gapYear?`Not enough gigs in ${gapYear} to measure a gap.`:'Not enough gigs yet.';
+  const gapText=best?`<div class="big">${spanText(best.d)}</div><div class="sub">${best.d.toLocaleString('en-GB')} days between <b>${esc(titleOf(best.from))}</b> (${ld(best.from.end||best.from.start)}) and <b>${esc(titleOf(best.to))}</b> (${ld(best.to.start)})</div>`:`<div class="sub">${none}</div>`;
+  const runText=run.len?`<div class="big">${run.len} month${run.len===1?'':'s'} in a row</div><div class="sub">With at least one gig every month, from ${monthText(run.end-run.len+1)} to ${monthText(run.end)}</div>`:`<div class="sub">${gapYear?`No gigs in ${gapYear}.`:'Not enough gigs yet.'}</div>`;
+  return `<div class="hk2">Longest gap between gigs</div>${gapText}<div class="hk2" style="margin-top:14px">Longest run of months with a gig</div>${runText}`;
+}
 function extraStats(set,years){
   const info=bandSightings();
   statsInfo=[...info.values()].map(e=>{
@@ -924,18 +941,7 @@ function extraStats(set,years){
   const venPanel=`<div class="panel wide"><h3>Venues: first and last visited</h3><div class="sub">All time. When you first and last visited each venue, how many gigs, and every band you saw there. Search by venue or band name.</div>
     <div class="fsbar"><input class="search" id="vnFind" type="search" placeholder="Find a venue or band…" aria-label="Find a venue or band" value="${esc(vnQuery)}"><label class="sel">Sort by <select id="vnSort">${[['az','Name A-Z'],['times','Most gigs'],['first','First visited'],['last','Last visited']].map(([v,l])=>`<option value="${v}"${v===vnSort?' selected':''}>${l}</option>`).join('')}</select></label><button class="btn small" id="vnCsv" type="button" title="Exports the rows currently shown">Export CSV</button></div><div id="vnBody">${venHtml()}</div></div>`;
   /* gaps and streaks */
-  const order=[...gigs].sort((a,b)=>a.start.localeCompare(b.start));
-  let best=null, endG=null;
-  for(const g of order){
-    if(endG){const d=dayNum(g.start)-dayNum(endG.end||endG.start); if(d>0&&(!best||d>best.d)) best={d,from:endG,to:g};}
-    if(!endG||(g.end||g.start)>(endG.end||endG.start)) endG=g;
-  }
-  const months=new Set(); for(const g of gigs) for(const d of dayList(g)) months.add(d.getFullYear()*12+d.getMonth());
-  const ms=[...months].sort((a,b)=>a-b); let run={len:0,end:0}, cur=0;
-  ms.forEach((m,i)=>{cur=i&&m===ms[i-1]+1?cur+1:1; if(cur>run.len) run={len:cur,end:m};});
-  const gapText=best?`<div class="big">${spanText(best.d)}</div><div class="sub">${best.d.toLocaleString('en-GB')} days between <b>${esc(titleOf(best.from))}</b> (${ld(best.from.end||best.from.start)}) and <b>${esc(titleOf(best.to))}</b> (${ld(best.to.start)})</div>`:'<div class="sub">Not enough gigs yet.</div>';
-  const runText=run.len?`<div class="big">${run.len} month${run.len===1?'':'s'} in a row</div><div class="sub">With at least one gig every month, from ${monthText(run.end-run.len+1)} to ${monthText(run.end)}</div>`:'<div class="sub">Not enough gigs yet.</div>';
-  const gapsPanel=`<div class="panel"><h3>Gaps and streaks</h3><div class="sub">All time</div><div class="hk2">Longest gap between gigs</div>${gapText}<div class="hk2" style="margin-top:14px">Longest run of months with a gig</div>${runText}</div>`;
+  const gapsPanel=`<div class="panel"><div class="shead" style="margin-bottom:6px;align-items:flex-start"><div><h3>Gaps and streaks</h3><div class="sub" style="margin:0" id="gapSub">${gapYear||'All time'}</div></div><select id="gapYear" aria-label="Gaps and streaks year"><option value="">All time</option>${years.map(y=>`<option${y===gapYear?' selected':''}>${y}</option>`).join('')}</select></div><div id="gapBody">${gapsHtml()}</div></div>`;
   /* day of the week */
   const dow=new Array(7).fill(0); for(const g of set) for(const d of dayList(g)) dow[d.getDay()]++;
   const dn=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'], dOrder=[1,2,3,4,5,6,0];
@@ -956,7 +962,7 @@ function extraStats(set,years){
     ${fcount?`<div class="tiles mini">${tile(fdays,'festival days')}${tile(fcount,'festivals attended')}${tile(fb.size,'bands seen at them')}</div>
     <div class="tblw" style="margin-top:14px;max-height:260px"><table class="tbl"><thead><tr><th>Event</th><th class="num">Times</th><th class="num">Days</th><th class="num">Bands</th></tr></thead><tbody>${evRows.map(e=>`<tr><td>${esc(e.name)}</td><td class="num">${e.n}</td><td class="num">${e.days}</td><td class="num">${e.bands.size}</td></tr>`).join('')}</tbody></table></div>`:'<div class="sub">No festivals or events in this period.</div>'}</div>`;
   /* festivals: bands seen each year, as a line graph */
-  const dlPanel=eventYearPanel('Download Festival',/^download\b/i)+eventYearPanel('Sonisphere',/^sonisphere\b/i)+eventYearPanel('Leeds Festival',/^leeds\b/i);
+  const dlPanel=eventYearPanel('Download Festival',/^download\b(?!.*\bmadrid\b)/i)+eventYearPanel('Download Festival Madrid (DL Madrid)',/^(?:dl|download)\b.*\bmadrid\b/i)+eventYearPanel('Sonisphere',/^sonisphere\b/i)+eventYearPanel('Leeds Festival',/^leeds\b/i);
   /* first and last seen */
   const fsPanel=`<div class="panel wide"><h3>First and last seen</h3><div class="sub">All time. Each band's first and last gig, and the longest gap between two gigs. Select a band to see its gigs.</div>
     <div class="fsbar"><input class="search" id="fsFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(fsQuery)}"><label class="sel">Sort by <select id="fsSort">${[['az','Name A-Z'],['times','Times seen'],['gap','Longest gap'],['first','First seen'],['last','Last seen'],['since','Longest since last seen']].map(([v,l])=>`<option value="${v}"${v===fsSort?' selected':''}>${l}</option>`).join('')}</select></label><button class="btn small" id="fsCsv" type="button" title="Exports the rows currently shown">Export CSV</button></div><div id="fsBody">${fsHtml()}</div></div>`;
@@ -980,6 +986,7 @@ $('statsView').addEventListener('change',e=>{
   if(e.target.id==='spFest'){spFest=e.target.checked;$('spBody').innerHTML=spHtml();}
   if(e.target.id==='vnSort'){vnSort=e.target.value;$('vnBody').innerHTML=venHtml();}
   if(e.target.id==='cmpYear'){cmpYear=e.target.value;$('cmpBody').innerHTML=cmpHtml();}
+  if(e.target.id==='gapYear'){gapYear=e.target.value;$('gapBody').innerHTML=gapsHtml();$('gapSub').textContent=gapYear||'All time';}
 });
 
 /* ---------- CSV export for the two stats tables (exports the rows currently shown) ---------- */
