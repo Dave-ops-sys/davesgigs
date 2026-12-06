@@ -869,7 +869,7 @@ function milestonesPanel(){
     const when=s.d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
     return `<button type="button" class="mrow" data-msid="${esc(g.id)}"><span class="mn">${ordinal(m)}</span><span><span class="mt">${esc(titleOf(g))}${s.of>1?` <span class="mday">day ${s.day} of ${s.of}</span>`:''}</span><span class="md">${esc([when,where].filter(Boolean).join(' · '))}</span></span></button>`;
   }).join('');
-  return `<div class="panel span2"><h3>Milestones</h3><div class="sub">Your 1st gig and every 50th after it, counted the same way as your gig total, so each day of a multi-day event counts. Next up: the ${ordinal(next)} gig, ${next-total} to go.</div><div class="mlist">${rows}</div></div>`;
+  return `<div class="panel span2"><h3>Milestones</h3><div class="sub">Your 1st gig and every 50th after it, counted the same way as your gig total. Next up: the ${ordinal(next)} gig, ${next-total} to go.</div><div class="mlist">${rows}</div></div>`;
 }
 $('statsView').addEventListener('click',e=>{const m=e.target.closest('[data-msid]'); if(m) openTile(m.dataset.msid);});
 function extraStats(set,years){
