@@ -181,6 +181,7 @@ textarea{min-height:84px;resize:vertical}
 .mn{font:400 28px/1 var(--head);color:var(--accent)}
 .mt{display:block;font-weight:700;font-size:16px}
 .mday{font-weight:600;font-size:13px;color:var(--muted)}
+.mh{font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--ink);margin:14px 0 2px;text-transform:none}
 .md{display:block;font-size:14px;color:var(--muted);margin-top:2px}
 @media (min-width:980px){.panel.span2{grid-column:span 2}}
 .lc{overflow-x:auto}
@@ -857,19 +858,30 @@ function eventYearPanel(title,test){
 /* ---------- milestones: 1st gig and every 50th, counted the same way as the gig total ---------- */
 const ordinal=n=>{const r=n%100; if(r>=11&&r<=13) return n+'th'; return n+({1:'st',2:'nd',3:'rd'}[n%10]||'th');};
 function milestonesPanel(){
-  const order=[...gigs].sort((a,b)=>a.start.localeCompare(b.start)||(a.end||a.start).localeCompare(b.end||b.start));
+  const cmp=(a,b)=>a.start.localeCompare(b.start)||(a.end||a.start).localeCompare(b.end||b.start);
+  const where=g=>[g.venue,g.city].filter(Boolean).join(', ');
   const seq=[];
-  for(const g of order){const ds=dayList(g); ds.forEach((d,i)=>seq.push({g,d,day:i+1,of:ds.length}));}
+  for(const g of [...gigs].sort(cmp)){const ds=dayList(g); ds.forEach((d,i)=>seq.push({g,d,day:i+1,of:ds.length}));}
   const total=seq.length;
   if(!total) return '';
-  const marks=[1]; for(let m=50;m<=total;m+=50) marks.push(m);
-  const next=(Math.floor(total/50)+1)*50;
-  const rows=marks.map(m=>{
-    const s=seq[m-1], g=s.g, where=[g.venue,g.city].filter(Boolean).join(', ');
-    const when=s.d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-    return `<button type="button" class="mrow" data-msid="${esc(g.id)}"><span class="mn">${ordinal(m)}</span><span><span class="mt">${esc(titleOf(g))}${s.of>1?` <span class="mday">day ${s.day} of ${s.of}</span>`:''}</span><span class="md">${esc([when,where].filter(Boolean).join(' · '))}</span></span></button>`;
+  /* gigs: 1st, 100th, 250th, then every 250th */
+  const gigMarks=[1]; if(total>=100) gigMarks.push(100); if(total>=250) gigMarks.push(250); for(let x=500;x<=total;x+=250) gigMarks.push(x);
+  const nextGig=total<100?100:total<250?250:(Math.floor(total/250)+1)*250;
+  const gigRows=gigMarks.map(m=>{
+    const s=seq[m-1], g=s.g, when=s.d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+    return `<button type="button" class="mrow" data-msid="${esc(g.id)}"><span class="mn">${ordinal(m)}</span><span><span class="mt">${esc(titleOf(g))}${s.of>1?` <span class="mday">day ${s.day} of ${s.of}</span>`:''}</span><span class="md">${esc([when,where(g)].filter(Boolean).join(' · '))}</span></span></button>`;
   }).join('');
-  return `<div class="panel span2"><h3>Milestones</h3><div class="sub">Your 1st gig and every 50th after it, counted the same way as your gig total. Next up: the ${ordinal(next)} gig, ${next-total} to go.</div><div class="mlist">${rows}</div></div>`;
+  /* festivals: the first, the 10th, then every 10th */
+  const fests=gigs.filter(g=>(g.eventName||'').trim()).sort(cmp), fn=fests.length;
+  const festMarks=[]; if(fn>=1) festMarks.push(1); for(let x=10;x<=fn;x+=10) festMarks.push(x);
+  const nextFest=fn<1?1:fn<10?10:(Math.floor(fn/10)+1)*10;
+  const festRows=festMarks.map(m=>{
+    const g=fests[m-1];
+    return `<button type="button" class="mrow" data-msid="${esc(g.id)}"><span class="mn">${ordinal(m)}</span><span><span class="mt">${esc(g.eventName.trim())}</span><span class="md">${esc([dateLabel(g),where(g)].filter(Boolean).join(' · '))}</span></span></button>`;
+  }).join('');
+  return `<div class="panel span2"><h3>Milestones</h3>
+    <div class="mh">Gigs</div><div class="sub" style="margin:0 0 6px">Counted the same way as your gig total. Next up: the ${ordinal(nextGig)} gig, ${nextGig-total} to go.</div><div class="mlist">${gigRows}</div>
+    <div class="mh" style="margin-top:18px">Festivals</div><div class="sub" style="margin:0 0 6px">Gigs with an event name, counted once each. Next up: the ${ordinal(nextFest)} festival, ${nextFest-fn} to go.</div><div class="mlist">${festRows||'<div class="sub">No festivals logged yet.</div>'}</div></div>`;
 }
 $('statsView').addEventListener('click',e=>{const m=e.target.closest('[data-msid]'); if(m) openTile(m.dataset.msid);});
 function extraStats(set,years){
