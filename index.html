@@ -675,10 +675,11 @@ function render(){
 const dayList=g=>{const a=parse(g.start),n=Math.min(dayCount(g),366),out=[];for(let i=0;i<n;i++){const d=new Date(a);d.setDate(a.getDate()+i);out.push(d);}return out;};
 function bump(map,key,name,by){const e=map.get(key)||{name,n:0};e.n+=by;map.set(key,e);}
 const topN=(map,n)=>[...map.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name)).slice(0,n);
-function rankHtml(items,isBand){
+function rankHtml(items,kind){
+  const isBand=kind===true, isVenue=kind==='venue';
   if(!items.length) return '<div class="sub">Nothing to show yet.</div>';
   const max=items[0].n;
-  return `<ol class="rank">${items.map((e,i)=>`<li><span class="rk">${i+1}</span><div class="nm">${isBand?`<button data-band="${esc(e.name)}" title="See every gig with ${esc(e.name)}">${esc(e.name)}</button>`:`<span class="t">${esc(e.name)}</span>`}<div class="track"><i style="width:${Math.max(4,Math.round(e.n/max*100))}%"></i></div></div><span class="ct">${e.n}${isBand?'×':''}</span></li>`).join('')}</ol>`;
+  return `<ol class="rank">${items.map((e,i)=>`<li><span class="rk">${i+1}</span><div class="nm">${isBand?`<button data-band="${esc(e.name)}" title="See every gig with ${esc(e.name)}">${esc(e.name)}</button>`:isVenue?`<button data-venue="${esc(e.key)}" data-vname="${esc(e.vname)}" title="See every gig at ${esc(e.vname)}">${esc(e.name)}</button>`:`<span class="t">${esc(e.name)}</span>`}<div class="track"><i style="width:${Math.max(4,Math.round(e.n/max*100))}%"></i></div></div><span class="ct">${e.n}${isBand?'×':''}</span></li>`).join('')}</ol>`;
 }
 function colChart(items,hi){
   const max=Math.max(1,...items.map(x=>x.v));
@@ -720,6 +721,7 @@ function bandSightings(){
   for(const e of map.values()) e.s.sort((a,b)=>a.date.localeCompare(b.date));
   return map;
 }
+const venueCell=g=>{const v=(g.venue||'').trim(), c=(g.city||'').trim(); if(!v&&!c) return '—'; return `${esc(v||c)}${v&&c?`<br><span class="sub" style="margin:0">${esc(c)}</span>`:''}`;};
 function fsRows(){
   const q=fsQuery.trim().toLowerCase();
   const by={az:azCmp,times:(a,b)=>b.n-a.n,gap:(a,b)=>(b.gap??-1)-(a.gap??-1),first:(a,b)=>a.first.localeCompare(b.first),last:(a,b)=>b.last.localeCompare(a.last),since:(a,b)=>b.since-a.since}[fsSort]||azCmp;
@@ -733,7 +735,7 @@ function spRows(){
 function fsHtml(){
   const rows=fsRows();
   if(!rows.length) return `<div class="sub">No band matching “${esc(fsQuery.trim())}”.</div>`;
-  return `<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr><th>Band</th><th>First seen</th><th>Last seen</th><th>Last seen to date</th><th class="num">Times</th><th>Longest gap</th></tr></thead><tbody>${rows.map(b=>`<tr><td><button class="gl" data-band="${esc(b.name)}">${esc(b.name)}</button></td><td>${ld(b.first)}</td><td>${ld(b.last)}</td><td>${sinceText(b.since)}</td><td class="num">${b.n}</td><td>${b.gap===null?'—':spanText(b.gap)}</td></tr>`).join('')}</tbody></table></div><div class="sub" style="margin:8px 0 0">${rows.length} of ${statsInfo.length} bands</div>`;
+  return `<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr><th>Band</th><th>First seen</th><th>First seen venue</th><th>Last seen</th><th>Last seen venue</th><th>Last seen to date</th><th class="num">Times</th><th>Longest gap</th></tr></thead><tbody>${rows.map(b=>`<tr><td><button class="gl" data-band="${esc(b.name)}">${esc(b.name)}</button></td><td>${ld(b.first)}</td><td>${venueCell(b.firstG)}</td><td>${ld(b.last)}</td><td>${venueCell(b.lastG)}</td><td>${sinceText(b.since)}</td><td class="num">${b.n}</td><td>${b.gap===null?'—':spanText(b.gap)}</td></tr>`).join('')}</tbody></table></div><div class="sub" style="margin:8px 0 0">${rows.length} of ${statsInfo.length} bands</div>`;
 }
 function yearFigures(y){
   const s=gigs.filter(g=>g.start.startsWith(y)), bands=new Set(), venues=new Set(), cities=new Set();
@@ -866,11 +868,17 @@ function eventYearPanel(title,test){
 }
 /* ---------- milestones: 1st gig and every 50th, counted the same way as the gig total ---------- */
 const ordinal=n=>{const r=n%100; if(r>=11&&r<=13) return n+'th'; return n+({1:'st',2:'nd',3:'rd'}[n%10]||'th');};
-function milestonesPanel(){
-  const cmp=(a,b)=>a.start.localeCompare(b.start)||(a.end||a.start).localeCompare(b.end||b.start);
-  const where=g=>[g.venue,g.city].filter(Boolean).join(', ');
+const gigCmp=(a,b)=>a.start.localeCompare(b.start)||(a.end||a.start).localeCompare(b.end||b.start);
+function gigSeq(){
   const seq=[];
-  for(const g of [...gigs].sort(cmp)){const ds=dayList(g); ds.forEach((d,i)=>seq.push({g,d,day:i+1,of:ds.length}));}
+  for(const g of [...gigs].sort(gigCmp)){const ds=dayList(g); ds.forEach((d,i)=>seq.push({g,d,day:i+1,of:ds.length}));}
+  return seq;
+}
+const isGigMilestone=n=>n===1||n===100||n===250||(n>=500&&(n-500)%250===0);
+function milestonesPanel(){
+  const cmp=gigCmp;
+  const where=g=>[g.venue,g.city].filter(Boolean).join(', ');
+  const seq=gigSeq();
   const total=seq.length;
   if(!total) return '';
   /* gigs: 1st, 100th, 250th, then every 250th */
@@ -888,7 +896,7 @@ function milestonesPanel(){
     const g=fests[m-1];
     return `<button type="button" class="mrow" data-msid="${esc(g.id)}"><span class="mn">${ordinal(m)}</span><span><span class="mt">${esc(g.eventName.trim())}</span><span class="md">${esc([dateLabel(g),where(g)].filter(Boolean).join(' · '))}</span></span></button>`;
   }).join('');
-  return `<div class="panel span2"><h3>Milestones</h3>
+  return `<div class="panel span2"><div class="shead" style="margin-bottom:2px"><h3>Milestones</h3><button class="btn small" id="msCsv" type="button" title="Every gig in order, from the 1st to the latest">Export CSV</button></div>
     <div class="mh">Gigs</div><div class="sub" style="margin:0 0 6px">Counted the same way as your gig total. Next up: the ${ordinal(nextGig)} gig, ${nextGig-total} to go.</div><div class="mlist">${gigRows}</div>
     <div class="mh" style="margin-top:18px">Festivals</div><div class="sub" style="margin:0 0 6px">Gigs with an event name, counted once each. Next up: the ${ordinal(nextFest)} festival, ${nextFest-fn} to go.</div><div class="mlist">${festRows||'<div class="sub">No festivals logged yet.</div>'}</div></div>`;
 }
@@ -915,7 +923,7 @@ function extraStats(set,years){
   statsInfo=[...info.values()].map(e=>{
     let gap=null;
     for(let i=1;i<e.s.length;i++){const d=dayNum(e.s[i].date)-dayNum(e.s[i-1].date); if(gap===null||d>gap) gap=d;}
-    return {name:e.name,first:e.s[0].date,last:e.s[e.s.length-1].date,n:e.s.length,gap,since:Math.max(0,dayNum(todayStr())-dayNum(e.s[e.s.length-1].date))};
+    return {name:e.name,first:e.s[0].date,last:e.s[e.s.length-1].date,firstG:e.s[0].g,lastG:e.s[e.s.length-1].g,n:e.s.length,gap,since:Math.max(0,dayNum(todayStr())-dayNum(e.s[e.s.length-1].date))};
   });
   /* new vs repeat */
   const total=statsInfo.length, once=statsInfo.filter(b=>b.n===1).length, again=total-once;
@@ -1004,12 +1012,12 @@ async function saveCsv(filename,rows){
   await saveBlob(filename,new Blob([text],{type:'text/csv;charset=utf-8'}));
 }
 $('statsView').addEventListener('click',async e=>{
-  const b=e.target.closest('#fsCsv,#spCsv,#vnCsv,#bandCsv'); if(!b) return;
+  const b=e.target.closest('#fsCsv,#spCsv,#vnCsv,#bandCsv,#msCsv'); if(!b) return;
   const label='Export CSV'; b.disabled=true;
   try{
     if(b.id==='fsCsv'){
-      await saveCsv('first-and-last-seen.csv',[['Band','First seen','Last seen','Last seen to date (days)','Last seen to date','Times seen','Longest gap (days)','Longest gap'],
-        ...fsRows().map(r=>[r.name,r.first,r.last,r.since,sinceText(r.since),r.n,r.gap===null?'':r.gap,r.gap===null?'':spanText(r.gap)])]);
+      await saveCsv('first-and-last-seen.csv',[['Band','First seen','First seen venue','First seen city','Last seen','Last seen venue','Last seen city','Last seen to date (days)','Last seen to date','Times seen','Longest gap (days)','Longest gap'],
+        ...fsRows().map(r=>[r.name,r.first,r.firstG.venue||'',r.firstG.city||'',r.last,r.lastG.venue||'',r.lastG.city||'',r.since,sinceText(r.since),r.n,r.gap===null?'':r.gap,r.gap===null?'':spanText(r.gap)])]);
     }else if(b.id==='vnCsv'){
       await saveCsv('venues-first-and-last-visited.csv',[['Venue','City','First visited','Last visited','Gigs','Number of bands','Bands seen there'],
         ...venRows().map(v=>[v.name,v.city,v.first,v.last,v.n,v.bandList.length,v.bandList.join('; ')])]);
@@ -1018,6 +1026,11 @@ $('statsView').addEventListener('click',async e=>{
       let rank=0, prev=null;
       await saveCsv(`most-seen-bands${period?'-'+period:''}.csv`,[['Rank','Band','Times seen'],
         ...all.map((e,i)=>{if(e.n!==prev){rank=i+1;prev=e.n;} return [rank,e.name,e.n];})]);
+    }else if(b.id==='msCsv'){
+      const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      await saveCsv('gigs-in-order.csv',[['Gig number','Date','Band or event','Support bands','Venue','City','Event','Day of event','Milestone'],
+        ...gigSeq().map((s,i)=>{const g=s.g, ev=(g.eventName||'').trim(), n=i+1;
+          return [n,iso(s.d),titleOf(g),ev?'':g.bands.slice(1).join('; '),g.venue||'',g.city||'',ev,s.of>1?`${s.day} of ${s.of}`:'',isGigMilestone(n)?`${ordinal(n)} gig`:''];})]);
     }else{
       await saveCsv('support-to-headliner.csv',[['Band','First seen','First seen as','Supporting or event','First seen venue','First seen city','First headlined','Headlined venue','Headlined city','Time between (days)','Time between'],
         ...spRows().map(u=>[u.name,u.f.date,u.kind==='support'?'Support':'Festival',u.kind==='support'?(u.f.g.bands[0]||''):`${u.f.g.eventName} ${u.f.g.start.slice(0,4)}`,u.f.g.venue||'',u.f.g.city||'',u.hd.date,u.hd.g.venue||'',u.hd.g.city||'',u.between,spanText(u.between)])]);
@@ -1040,7 +1053,7 @@ function renderStats(){
     const n=dayCount(g); days+=n; if(n>1) multi++;
     for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))) bump(bands,bKey(b),b,1);
     const v=(g.venue||'').trim(), c=(g.city||'').trim();
-    if(v) bump(venues,bKey(v)+'|'+bKey(c),c?`${v}, ${c}`:v,n);
+    if(v){const vk=bKey(v)+'|'+bKey(c); bump(venues,vk,c?`${v}, ${c}`:v,n); const ve=venues.get(vk); ve.key=vk; ve.vname=v;}
     if(c) bump(cities,bKey(c),c,n);
     for(const d of dayList(g)) perMonth[d.getMonth()]++;
   }
@@ -1057,7 +1070,7 @@ function renderStats(){
     <div class="tiles">${tile(days,'gigs')}${tile(set.length,'events')}${tile(bands.size,'bands seen')}${tile(venues.size,'venues')}${tile(cities.size,'cities')}${tile(multi,'multi-day events')}</div>
     <div class="panels">
       <div class="panel"><h3>Most seen bands</h3><div class="sub">Gigs with this band on the bill. Select one to see them all.</div><div class="fsbar" style="margin-bottom:12px"><input class="search" id="bandFind" type="search" placeholder="Type a band to see how often you’ve seen them" aria-label="Find a band" value="${esc(bandQuery)}" style="flex:1;min-width:180px"><button class="btn small" id="bandCsv" type="button" title="Exports every band, not just the top 10">Export CSV</button></div><div id="bandList">${bandListHtml()}</div></div>
-      <div class="panel"><h3>Top venues</h3><div class="sub">Gigs at each venue</div>${rankHtml(topN(venues,10),false)}</div>
+      <div class="panel"><h3>Top venues</h3><div class="sub">Gigs at each venue</div>${rankHtml(topN(venues,10),'venue')}</div>
       <div class="panel"><h3>Top cities</h3><div class="sub">Gigs in each city</div>${rankHtml(topN(cities,10),false)}</div>
       <div class="panel wide"><h3>Gigs per year</h3><div class="sub">All years${period?`, with ${period} highlighted`:''}</div>${colChart(yItems,yItems.map((x,i)=>x.t===period?i:-1).filter(i=>i>=0))}</div>
       <div class="panel wide"><h3>Busiest months</h3><div class="sub">${busiest?`Busiest: ${esc(busiest)}. `:''}Gigs by month of the year, ${period||'all years'}</div>${colChart(mItems,mHi)}</div>
