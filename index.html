@@ -496,7 +496,7 @@ let collapsed=new Set(), yearSel='', monthSel='', daySel='', bandKey=null, bandN
 const VIEWS={'#stats':'stats','#artists':'artists','#festivals':'festivals','#venues':'venues','#albums':'albums'};
 let view=VIEWS[location.hash]||'gigs', period='', bandQuery='', statsBands=new Map();
 const bKey=b=>b.trim().toLowerCase();
-const bandCount=k=>gigs.filter(g=>g.bands.some(b=>bKey(b)===k)).length;
+const bandCount=k=>gigs.reduce((n,g)=>n+g.bands.filter(b=>bKey(b)===k).length,0);
 const mon=d=>d.toLocaleDateString('en-GB',{month:'short'});
 function dateParts(g){
   const a=parse(g.start), b=parse(g.end||g.start);
@@ -556,7 +556,7 @@ function renderHighlights(){
   const hc=new Map(), bc=new Map();
   for(const g of set){
     if(!(g.eventName||'').trim()){const hb=(g.bands[0]||'').trim(); if(hb) bump(hc,bKey(hb),hb,1);}
-    for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))) bump(bc,bKey(b),b,1);
+    for(const b of g.bands.map(x=>x.trim()).filter(Boolean)) bump(bc,bKey(b),b,1);
   }
   items.push(topItem('Most seen headliner',hc));
   items.push(topItem('Most seen band',bc));
@@ -719,7 +719,7 @@ function bandSightings(){
     g.bands.map(x=>x.trim()).filter(Boolean).forEach((b,i)=>{
       const k=bKey(b), s={date:playDate(g,b)||g.start,g,idx:i}, e=map.get(k);
       if(!e) map.set(k,{name:b,s:[s]});
-      else if(!e.s.some(x=>x.g===g)) e.s.push(s);
+      else e.s.push(s);
     });
   }
   for(const e of map.values()) e.s.sort((a,b)=>a.date.localeCompare(b.date));
@@ -860,13 +860,13 @@ function eventYearPanel(title,test){
   for(const g of gigs){
     if(!test.test((g.eventName||'').trim())) continue;
     count++;
-    const y=+g.start.slice(0,4), s=byYear.get(y)||new Set();
-    for(const b of g.bands.map(x=>x.trim()).filter(Boolean)){s.add(bKey(b)); all.add(bKey(b));}
+    const y=+g.start.slice(0,4), s=byYear.get(y)||[];
+    for(const b of g.bands.map(x=>x.trim()).filter(Boolean)){s.push(bKey(b)); all.add(bKey(b));}
     byYear.set(y,s);
   }
   if(!count) return '';
   const ys=[...byYear.keys()], items=[];
-  for(let y=Math.min(...ys);y<=Math.max(...ys);y++) items.push({l:'’'+String(y).slice(2),t:String(y),v:byYear.has(y)?byYear.get(y).size:0});
+  for(let y=Math.min(...ys);y<=Math.max(...ys);y++) items.push({l:'’'+String(y).slice(2),t:String(y),v:byYear.has(y)?byYear.get(y).length:0});
   const mx=Math.max(...items.map(x=>x.v)), attended=items.filter(x=>x.v).length;
   return `<div class="panel wide"><h3>Bands seen at ${esc(title)}</h3><div class="sub">${attended} year${attended===1?'':'s'} attended, ${all.size} different bands in total. Most in one year: ${mx}. The scale does not start at zero, so the ups and downs are easier to see.</div><div class="lc">${lineChart(items,items.map((x,i)=>x.v===mx?i:-1).filter(i=>i>=0))}</div></div>`;
 }
@@ -1055,7 +1055,7 @@ function renderStats(){
   statsBands=bands;
   for(const g of set){
     const n=dayCount(g); days+=n; if(n>1) multi++;
-    for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))) bump(bands,bKey(b),b,1);
+    for(const b of g.bands.map(x=>x.trim()).filter(Boolean)) bump(bands,bKey(b),b,1);
     const v=(g.venue||'').trim(), c=(g.city||'').trim();
     if(v){const vk=bKey(v)+'|'+bKey(c); bump(venues,vk,c?`${v}, ${c}`:v,n); const ve=venues.get(vk); ve.key=vk; ve.vname=v;}
     if(c) bump(cities,bKey(c),c,n);
@@ -1102,7 +1102,7 @@ const sortName=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[Æ
 let artistList=[], artistQuery='';
 function renderArtists(){
   const map=new Map();
-  for(const g of gigs) for(const b of new Set(g.bands.map(x=>x.trim()).filter(Boolean))){
+  for(const g of gigs) for(const b of g.bands.map(x=>x.trim()).filter(Boolean)){
     const e=map.get(bKey(b))||{name:b,n:0}; e.n++; map.set(bKey(b),e);
   }
   artistList=[...map.values()].sort((a,b)=>sortName(a.name).localeCompare(sortName(b.name),'en',{sensitivity:'base',numeric:true}));
