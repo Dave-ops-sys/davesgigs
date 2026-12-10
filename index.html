@@ -172,6 +172,8 @@ textarea{min-height:84px;resize:vertical}
 .cvleg .cv:first-child{margin-left:0}
 .cvinfo{margin-top:14px;font-size:15px;min-height:1.5em}
 .albumtag{display:inline-block;margin:2px 0 10px;padding:3px 12px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;font-size:14px}
+.albumrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+#albumName:disabled{background:var(--card);color:var(--muted)}
 .covday{font:700 20px/1.2 var(--body);margin:8px 0 4px}
 .covday b{font-weight:700}
 .covlist .card{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 4px}
@@ -380,7 +382,7 @@ code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:13px;ove
       <label>City <input type="text" id="city" autocomplete="off"></label>
     </div>
     <label>Price (£) <input type="number" id="price" min="0" step="0.01" inputmode="decimal"></label>
-    <label class="check"><input type="checkbox" id="fullAlbum"> Full album show</label>
+    <div class="albumrow"><label class="check"><input type="checkbox" id="fullAlbum"> Full album show</label><input type="text" id="albumName" placeholder="Album name" aria-label="Album name" autocomplete="off"></div>
     <label>Description <textarea id="desc"></textarea></label>
     <div>
       <label>Ticket image <input type="file" id="ticketFile" accept="image/*"></label>
@@ -424,7 +426,7 @@ function dateLabel(g){
 }
 const money=p=>p==null||p===''?'':'£'+(Number(p)%1?Number(p).toFixed(2):Number(p));
 const titleOf=g=>g.eventName||g.bands[0]||'Untitled gig';
-const norm=(d,id)=>({...d,id:id||d.id,bands:d.bands||[],photos:d.photos||[],ticket:d.ticket||null,end:d.end||d.start,fullAlbum:!!d.fullAlbum});
+const norm=(d,id)=>({...d,id:id||d.id,bands:d.bands||[],photos:d.photos||[],ticket:d.ticket||null,end:d.end||d.start,fullAlbum:!!d.fullAlbum,albumName:d.albumName||''});
 function notice(msg,ms){
   $('notice').innerHTML=msg?`<div class="notice">${esc(msg)}</div>`:'';
   if(msg&&ms) setTimeout(()=>{$('notice').innerHTML='';},ms);
@@ -1230,18 +1232,28 @@ function cardHtml(g){
         ${photoBadge(g)}
       </button>`;
 }
-function renderAlbums(){
-  const list=gigs.filter(g=>g.fullAlbum).sort((a,b)=>b.start.slice(0,4).localeCompare(a.start.slice(0,4))||a.start.localeCompare(b.start));
-  const days=list.reduce((n,g)=>n+dayCount(g),0);
-  const head=`<div class="ahead"><div><h2>Albums in full · ${list.length}</h2><p class="asub">Gigs marked as a full album show. Tick “Full album show” when you add or edit a gig and it appears here.</p></div></div>`;
-  if(!list.length){$('albumsView').innerHTML=head+`<div class="empty"><b>No full album shows yet</b>${canEdit?'Open a gig, choose Edit, and tick “Full album show”.':''}</div>`;return;}
-  const groups=new Map();
-  for(const g of list){const y=g.start.slice(0,4); if(!groups.has(y)) groups.set(y,[]); groups.get(y).push(g);}
-  let html=head;
-  for(const [y,items] of groups) html+=`<section class="year"><h3 class="lh">${y} <span class="n" style="font:500 18px var(--body);color:var(--muted)">${items.length} show${items.length===1?'':'s'}</span></h3><div class="cards">${items.map(cardHtml).join('')}</div></section>`;
-  $('albumsView').innerHTML=html;
+let albQuery='', albSort='new';
+function albRows(){
+  const q=albQuery.trim().toLowerCase();
+  const by={new:(a,b)=>b.start.localeCompare(a.start),old:(a,b)=>a.start.localeCompare(b.start),show:(a,b)=>nameCmp(titleOf(a),titleOf(b)),album:(a,b)=>(a.albumName?0:1)-(b.albumName?0:1)||nameCmp(a.albumName||'',b.albumName||'')}[albSort]||((a,b)=>b.start.localeCompare(a.start));
+  return gigs.filter(g=>g.fullAlbum&&(!q||[titleOf(g),g.albumName,g.venue,g.city,...g.bands].join(' ').toLowerCase().includes(q))).sort((a,b)=>by(a,b)||a.start.localeCompare(b.start));
 }
-$('albumsView').addEventListener('click',e=>{const c=e.target.closest('.card[data-id]'); if(c) openTile(c.dataset.id);});
+function albHtml(){
+  const rows=albRows(), total=gigs.filter(g=>g.fullAlbum).length;
+  if(!rows.length) return `<div class="sub">${albQuery.trim()?`Nothing matching “${esc(albQuery.trim())}”.`:'No full album shows yet.'}</div>`;
+  return `<div class="tblw" style="max-height:560px"><table class="tbl"><thead><tr><th>Show</th><th>Album</th><th>Date</th><th>Venue</th><th>Location</th></tr></thead><tbody>${rows.map(g=>`<tr><td><button class="gl" data-albid="${esc(g.id)}" title="Open this listing">${esc(titleOf(g))}</button></td><td>${g.albumName?`<b>${esc(g.albumName)}</b>`:'<span class="sub" style="margin:0">—</span>'}</td><td>${esc(dateLabel(g))}</td><td>${esc(g.venue||'')}</td><td>${esc(g.city||'')}</td></tr>`).join('')}</tbody></table></div><div class="sub" style="margin:8px 0 0">${rows.length} of ${total} show${total===1?'':'s'}</div>`;
+}
+function renderAlbums(){
+  const total=gigs.filter(g=>g.fullAlbum).length;
+  const head=`<div class="ahead"><div><h2>Albums in full · ${total}</h2><p class="asub">Gigs marked as a full album show. Tick “Full album show” and add the album name when you add or edit a gig, and it appears here. Select a show to open its listing.</p></div></div>`;
+  if(!total){$('albumsView').innerHTML=head+`<div class="empty"><b>No full album shows yet</b>${canEdit?'Open a gig, choose Edit, and tick “Full album show”.':''}</div>`;return;}
+  const had=document.activeElement&&document.activeElement.id==='albFind';
+  $('albumsView').innerHTML=head+`<div class="fsbar"><input class="search" id="albFind" type="search" placeholder="Find an album, band or venue…" aria-label="Find an album, band or venue" value="${esc(albQuery)}"><label class="sel">Sort by <select id="albSort">${[['new','Newest first'],['old','Oldest first'],['show','Show A-Z'],['album','Album A-Z']].map(([v,l])=>`<option value="${v}"${v===albSort?' selected':''}>${l}</option>`).join('')}</select></label></div><div id="albBody">${albHtml()}</div>`;
+  if(had){const f=$('albFind'); f.focus(); if(f.setSelectionRange) f.setSelectionRange(f.value.length,f.value.length);}
+}
+$('albumsView').addEventListener('click',e=>{const l=e.target.closest('[data-albid]'); if(l) openTile(l.dataset.albid);});
+$('albumsView').addEventListener('input',e=>{if(e.target.id==='albFind'){albQuery=e.target.value;$('albBody').innerHTML=albHtml();}});
+$('albumsView').addEventListener('change',e=>{if(e.target.id==='albSort'){albSort=e.target.value;$('albBody').innerHTML=albHtml();}});
 
 function openTile(id){
   const g=gigs.find(x=>x.id===id); if(!g) return;
@@ -1250,7 +1262,7 @@ function openTile(id){
   $('tileBody').innerHTML=`<button class="x" data-close aria-label="Close">×</button>
     <div class="tdate">${esc(longDate(g))}</div>
     <h2>${esc(titleOf(g))}</h2>
-    ${g.fullAlbum?'<div class="albumtag">Full album show</div>':''}
+    ${g.fullAlbum?`<div class="albumtag">Full album show${g.albumName?': '+esc(g.albumName):''}</div>`:''}
     ${g.bands.length?`<div class="chips lineup"><span class="lbl">Line-up</span>${g.bands.map(b=>`<button class="chip" data-band="${esc(b)}" title="See every gig with ${esc(b)}">${esc(b)}</button>`).join('')}</div>`:''}
     ${facts.length?`<div class="vrow">${facts.map(x=>`<span><em>${x[0]}</em> <b>${esc(x[1])}</b></span>`).join('')}</div>`:''}
     ${g.description?`<p class="desc">${esc(g.description)}</p>`:''}
@@ -1303,13 +1315,15 @@ function previews(){
   $('ticketPv').innerHTML=draft.ticket?`<div class="pv"><img src="${esc(src(draft.ticket))}" alt="Ticket preview"><button type="button" data-rm="ticket" aria-label="Remove ticket">×</button><button type="button" class="btn small" data-redact="ticket">Hide details</button></div>`:'';
   $('photoPv').innerHTML=draft.photos.map((p,i)=>`<div class="pv"><img src="${esc(src(p))}" alt="Photo preview ${i+1}"><button type="button" data-rm="${i}" aria-label="Remove photo ${i+1}">×</button><button type="button" class="btn small" data-redact="${i}">Hide details</button></div>`).join('');
 }
+function syncAlbum(){ $('albumName').disabled=!$('fullAlbum').checked; }
+$('fullAlbum').addEventListener('change',()=>{syncAlbum(); if($('fullAlbum').checked) $('albumName').focus();});
 function openForm(g){
   editingId=g?g.id:null;
   $('dlgTitle').textContent=g?'Edit gig':'Add gig';
   $('eventName').value=g?.eventName||''; $('bands').value=g?.bands.join(', ')||'';
   $('start').value=g?.start||''; $('end').value=g&&g.end!==g.start?g.end:'';
   const multi=!!(g&&g.end&&g.end!==g.start); $('multi').checked=multi; $('endWrap').hidden=!multi;
-  $('venue').value=g?.venue||''; $('city').value=g?.city||''; $('price').value=g?.price??''; $('desc').value=g?.description||''; $('fullAlbum').checked=!!g?.fullAlbum;
+  $('venue').value=g?.venue||''; $('city').value=g?.city||''; $('price').value=g?.price??''; $('desc').value=g?.description||''; $('fullAlbum').checked=!!g?.fullAlbum; $('albumName').value=g?.albumName||''; syncAlbum();
   $('ticketFile').value=''; $('photoFile').value=''; $('err').textContent='';
   draft={ticket:g?.ticket||null,photos:g?[...g.photos]:[]};
   previews(); $('dlg').showModal();
@@ -1356,7 +1370,7 @@ $('save').onclick=async()=>{
     for(const p of draft.photos) photos.push(p.startsWith('data:')?await uploadImg(p):p);
     const pv=$('price').value;
     await db.collection('gigs').doc(id).set({eventName,bands,start,end:end||start,venue:$('venue').value.trim(),
-      city:$('city').value.trim(),price:pv===''?null:Number(pv),description:$('desc').value.trim(),ticket:ticket||null,photos,fullAlbum:$('fullAlbum').checked});
+      city:$('city').value.trim(),price:pv===''?null:Number(pv),description:$('desc').value.trim(),ticket:ticket||null,photos,fullAlbum:$('fullAlbum').checked,albumName:$('albumName').value.trim()});
     const keep=new Set([ticket,...photos]);
     for(const p of old?[old.ticket,...old.photos]:[]) if(p&&!keep.has(p)&&assets){try{await assets.delete(p);}catch(e){}}
     openIds.add(id); $('dlg').close();
