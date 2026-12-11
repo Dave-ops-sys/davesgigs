@@ -494,7 +494,7 @@ async function uploadImg(d){
 }
 
 /* ---------- render ---------- */
-let collapsed=new Set(), yearSel='', monthSel='', daySel='', bandKey=null, bandName='', eventKey=null, eventNm='', venueKey=null, venueNm='';
+let collapsed=new Set(), yearSel='', monthSel='', daySel='', bandKey=null, bandName='', eventKey=null, eventNm='', venueKey=null, venueNm='', cityKey=null, cityNm='';
 const VIEWS={'#stats':'stats','#artists':'artists','#festivals':'festivals','#venues':'venues','#albums':'albums'};
 let view=VIEWS[location.hash]||'gigs', period='', bandQuery='', statsBands=new Map();
 const bKey=b=>b.trim().toLowerCase();
@@ -637,15 +637,17 @@ function render(){
       &&(!bandKey||g.bands.some(b=>bKey(b)===bandKey))
       &&(!eventKey||bKey(g.eventName||'')===eventKey)
       &&(!venueKey||(bKey(g.venue||'')+'|'+bKey(g.city||''))===venueKey)
+      &&(!cityKey||bKey(g.city||'')===cityKey)
       &&((!monthSel&&!daySel)||dayList(g).some(d=>(!monthSel||d.getMonth()+1===+monthSel)&&(!daySel||d.getDate()===+daySel)))
       &&matchQuery(g,q))
     .sort((a,b)=>b.start.slice(0,4).localeCompare(a.start.slice(0,4))||a.start.localeCompare(b.start));
   const n=bandKey?bandCount(bandKey):0;
   const ne=eventKey?gigs.filter(g=>bKey(g.eventName||'')===eventKey).length:0;
   const nv=venueKey?gigs.filter(g=>(bKey(g.venue||'')+'|'+bKey(g.city||''))===venueKey).length:0;
-  const bits=[]; if(bandKey) bits.push(`with <b>${esc(bandName)}</b>`); if(eventKey) bits.push(`at <b>${esc(eventNm)}</b>`); if(venueKey) bits.push(`at <b>${esc(venueNm)}</b>`);
-  const single=(bandKey?1:0)+(eventKey?1:0)+(venueKey?1:0)===1;
-  const cnt=!single?'':bandKey?` (seen ${n} time${n===1?'':'s'})`:eventKey?` (${ne} time${ne===1?'':'s'})`:` (${nv} gig${nv===1?'':'s'})`;
+  const nc=cityKey?gigs.filter(g=>bKey(g.city||'')===cityKey).length:0;
+  const bits=[]; if(bandKey) bits.push(`with <b>${esc(bandName)}</b>`); if(eventKey) bits.push(`at <b>${esc(eventNm)}</b>`); if(venueKey) bits.push(`at <b>${esc(venueNm)}</b>`); if(cityKey) bits.push(`in <b>${esc(cityNm)}</b>`);
+  const single=(bandKey?1:0)+(eventKey?1:0)+(venueKey?1:0)+(cityKey?1:0)===1;
+  const cnt=!single?'':bandKey?` (seen ${n} time${n===1?'':'s'})`:eventKey?` (${ne} time${ne===1?'':'s'})`:venueKey?` (${nv} gig${nv===1?'':'s'})`:` (${nc} gig${nc===1?'':'s'})`;
   $('filterBanner').innerHTML=bits.length?`<div class="fbanner"><span>Showing gigs ${bits.join(' ')}${cnt}</span><button class="btn small" data-clear>Clear filter ✕</button></div>`:'';
   const list=$('list');
   if(!loaded){list.innerHTML='<div class="empty">Loading gigs…</div>';return;}
@@ -682,10 +684,10 @@ const dayList=g=>{const a=parse(g.start),n=Math.min(dayCount(g),366),out=[];for(
 function bump(map,key,name,by){const e=map.get(key)||{name,n:0};e.n+=by;map.set(key,e);}
 const topN=(map,n)=>[...map.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name)).slice(0,n);
 function rankHtml(items,kind){
-  const isBand=kind===true, isVenue=kind==='venue';
+  const isBand=kind===true, isVenue=kind==='venue', isCity=kind==='city';
   if(!items.length) return '<div class="sub">Nothing to show yet.</div>';
   const max=items[0].n;
-  return `<ol class="rank">${items.map((e,i)=>`<li><span class="rk">${i+1}</span><div class="nm">${isBand?`<button data-band="${esc(e.name)}" title="See every gig with ${esc(e.name)}">${esc(e.name)}</button>`:isVenue?`<button data-venue="${esc(e.key)}" data-vname="${esc(e.vname)}" title="See every gig at ${esc(e.vname)}">${esc(e.name)}</button>`:`<span class="t">${esc(e.name)}</span>`}<div class="track"><i style="width:${Math.max(4,Math.round(e.n/max*100))}%"></i></div></div><span class="ct">${e.n}${isBand?'×':''}</span></li>`).join('')}</ol>`;
+  return `<ol class="rank">${items.map((e,i)=>`<li><span class="rk">${i+1}</span><div class="nm">${isBand?`<button data-band="${esc(e.name)}" title="See every gig with ${esc(e.name)}">${esc(e.name)}</button>`:isCity?`<button data-city="${esc(bKey(e.name))}" data-cname="${esc(e.name)}" title="See every gig in ${esc(e.name)}">${esc(e.name)}</button>`:isVenue?`<button data-venue="${esc(e.key)}" data-vname="${esc(e.vname)}" title="See every gig at ${esc(e.vname)}">${esc(e.name)}</button>`:`<span class="t">${esc(e.name)}</span>`}<div class="track"><i style="width:${Math.max(4,Math.round(e.n/max*100))}%"></i></div></div><span class="ct">${e.n}${isBand?'×':''}</span></li>`).join('')}</ol>`;
 }
 function colChart(items,hi){
   const max=Math.max(1,...items.map(x=>x.v));
@@ -985,7 +987,7 @@ function extraStats(set,years){
     ${fcount?`<div class="tiles mini">${tile(fdays,'festival days')}${tile(fcount,'festivals attended')}${tile(fb.size,'bands seen at them')}</div>
     <div class="tblw" style="margin-top:14px;max-height:260px"><table class="tbl"><thead><tr><th>Event</th><th class="num">Times</th><th class="num">Days</th><th class="num">Bands</th></tr></thead><tbody>${evRows.map(e=>`<tr><td>${esc(e.name)}</td><td class="num">${e.n}</td><td class="num">${e.days}</td><td class="num">${e.bands.size}</td></tr>`).join('')}</tbody></table></div>`:'<div class="sub">No festivals or events in this period.</div>'}</div>`;
   /* festivals: bands seen each year, as a line graph */
-  const dlPanel=eventYearPanel('Download Festival',/^download\b(?!.*\bmadrid\b)/i)+eventYearPanel('Download Festival Madrid (DL Madrid)',/^(?:dl|download)\b.*\bmadrid\b/i)+eventYearPanel('Sonisphere',/^sonisphere\b/i)+eventYearPanel('Leeds Festival',/^leeds\b/i);
+  const dlPanel=eventYearPanel('Download Festival',/^download\b(?!.*\bmadrid\b)/i)+eventYearPanel('Download Festival Madrid (DL Madrid)',/^(?:dl|download)\b.*\bmadrid\b/i)+eventYearPanel('Sonisphere',/^sonisphere\b/i)+eventYearPanel('Leeds Festival',/^leeds\b/i)+eventYearPanel('Slam Dunk Festival',/^slam[\s-]*dunk\b/i);
   /* first and last seen */
   const fsPanel=`<div class="panel wide"><h3>First and last seen</h3><div class="sub">All time. Each band's first and last gig, and the longest gap between two gigs. Select a band to see its gigs.</div>
     <div class="fsbar"><input class="search" id="fsFind" type="search" placeholder="Find a band…" aria-label="Find a band" value="${esc(fsQuery)}"><label class="sel">Sort by <select id="fsSort">${[['az','Name A-Z'],['times','Times seen'],['gap','Longest gap'],['first','First seen'],['last','Last seen'],['since','Longest since last seen']].map(([v,l])=>`<option value="${v}"${v===fsSort?' selected':''}>${l}</option>`).join('')}</select></label><button class="btn small" id="fsCsv" type="button" title="Exports the rows currently shown">Export CSV</button></div><div id="fsBody">${fsHtml()}</div></div>`;
@@ -1000,8 +1002,12 @@ $('statsView').addEventListener('input',e=>{
   if(e.target.id==='vnFind'){vnQuery=e.target.value;$('vnBody').innerHTML=venHtml();}
 });
 $('statsView').addEventListener('click',e=>{
+  const c=e.target.closest('[data-city]'); if(!c) return;
+  cityKey=c.dataset.city;cityNm=c.dataset.cname;bandKey=null;bandName='';eventKey=null;eventNm='';venueKey=null;venueNm='';yearSel='';monthSel='';daySel='';syncMD();$('search').value='';go('gigs');window.scrollTo(0,0);
+});
+$('statsView').addEventListener('click',e=>{
   const v=e.target.closest('[data-venue]'); if(!v) return;
-  venueKey=v.dataset.venue;venueNm=v.dataset.vname;bandKey=null;bandName='';eventKey=null;eventNm='';yearSel='';monthSel='';daySel='';syncMD();$('search').value='';go('gigs');window.scrollTo(0,0);
+  venueKey=v.dataset.venue;venueNm=v.dataset.vname;cityKey=null;cityNm='';bandKey=null;bandName='';eventKey=null;eventNm='';yearSel='';monthSel='';daySel='';syncMD();$('search').value='';go('gigs');window.scrollTo(0,0);
 });
 $('statsView').addEventListener('change',e=>{
   if(e.target.id==='fsSort'){fsSort=e.target.value;$('fsBody').innerHTML=fsHtml();}
@@ -1077,7 +1083,7 @@ function renderStats(){
     <div class="panels">
       <div class="panel"><h3>Most seen bands</h3><div class="sub">Gigs with this band on the bill. Select one to see them all.</div><div class="fsbar" style="margin-bottom:12px"><input class="search" id="bandFind" type="search" placeholder="Type a band to see how often you’ve seen them" aria-label="Find a band" value="${esc(bandQuery)}" style="flex:1;min-width:180px"><button class="btn small" id="bandCsv" type="button" title="Exports every band, not just the top 10">Export CSV</button></div><div id="bandList">${bandListHtml()}</div></div>
       <div class="panel"><h3>Top venues</h3><div class="sub">Gigs at each venue</div>${rankHtml(topN(venues,10),'venue')}</div>
-      <div class="panel"><h3>Top cities</h3><div class="sub">Gigs in each city</div>${rankHtml(topN(cities,10),false)}</div>
+      <div class="panel"><h3>Top cities</h3><div class="sub">Gigs in each city</div>${rankHtml(topN(cities,10),'city')}</div>
       <div class="panel wide"><h3>Gigs per year</h3><div class="sub">All years${period?`, with ${period} highlighted`:''}</div>${colChart(yItems,yItems.map((x,i)=>x.t===period?i:-1).filter(i=>i>=0))}</div>
       <div class="panel wide"><h3>Busiest months</h3><div class="sub">${busiest?`Busiest: ${esc(busiest)}. `:''}Gigs by month of the year, ${period||'all years'}</div>${colChart(mItems,mHi)}</div>
       ${extraStats(set,years)}
@@ -1090,7 +1096,7 @@ $('statsView').addEventListener('click',e=>{
 });
 $('statsView').addEventListener('input',e=>{if(e.target.id==='bandFind'){bandQuery=e.target.value;$('bandList').innerHTML=bandListHtml();}});
 $('statsView').addEventListener('change',e=>{if(e.target.id==='periodSel'){period=e.target.value;render();}});
-document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t){ if(t.dataset.tab==='gigs'){bandKey=null;bandName='';eventKey=null;eventNm='';venueKey=null;venueNm='';} go(t.dataset.tab); }});
+document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]'); if(t){ if(t.dataset.tab==='gigs'){bandKey=null;bandName='';eventKey=null;eventNm='';venueKey=null;venueNm='';cityKey=null;cityNm='';} go(t.dataset.tab); }});
 function route(){view=VIEWS[location.hash]||'gigs';render();}
 function go(name){
   if(location.hash==='#'+name||(name==='gigs'&&!location.hash)){view=name;render();}
@@ -1217,7 +1223,7 @@ function fillVenues(){
 $('venuesView').addEventListener('input',e=>{if(e.target.id==='venueFind'){venueQuery=e.target.value;fillVenues();}});
 $('venuesView').addEventListener('click',e=>{
   const v=e.target.closest('[data-venue]');
-  if(v){venueKey=v.dataset.venue;venueNm=v.dataset.vname;bandKey=null;bandName='';eventKey=null;eventNm='';yearSel='';monthSel='';daySel='';syncMD();$('search').value='';go('gigs');window.scrollTo(0,0);return;}
+  if(v){venueKey=v.dataset.venue;venueNm=v.dataset.vname;cityKey=null;cityNm='';bandKey=null;bandName='';eventKey=null;eventNm='';yearSel='';monthSel='';daySel='';syncMD();$('search').value='';go('gigs');window.scrollTo(0,0);return;}
   const l=e.target.closest('[data-letter]');
   if(l&&!l.disabled){const t=document.getElementById('V-'+l.dataset.letter); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:'smooth',block:'start'});}
 });
@@ -1291,7 +1297,7 @@ $('list').addEventListener('click',e=>{
   if(yh){const y=yh.parentElement.dataset.year; collapsed.has(y)?collapsed.delete(y):collapsed.add(y); render(); return;}
   const card=e.target.closest('.card'); if(card) openTile(card.dataset.id);
 });
-$('filterBanner').addEventListener('click',e=>{if(e.target.closest('[data-clear]')){bandKey=null;bandName='';eventKey=null;eventNm='';venueKey=null;venueNm='';render();}});
+$('filterBanner').addEventListener('click',e=>{if(e.target.closest('[data-clear]')){bandKey=null;bandName='';eventKey=null;eventNm='';venueKey=null;venueNm='';cityKey=null;cityNm='';render();}});
 $('yearSel').onchange=e=>{yearSel=e.target.value;render();};
 const DAYS_IN=[31,29,31,30,31,30,31,31,30,31,30,31], MONTH_LONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
 function fillDays(){
